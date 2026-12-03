@@ -64,6 +64,12 @@ export async function notifyIndexNow(businessId: string, now = new Date(), opts:
   if (!key) return { status: "no_key", urls: 0, detail: `the key at ${keyUrl} could not be read` };
   const origin = new URL(keyUrl).origin;
   const host = new URL(origin).hostname;
+  // a key file only authorizes URLs in its own folder, so the whole site needs the key file at the root: /<key>.txt
+  const rootLocation = `${origin}/${key}.txt`;
+  if (new URL(keyUrl).pathname !== `/${key}.txt`) {
+    const root = await safeFetchText(rootLocation, { timeoutMs: 9000, maxBytes: 600 });
+    if (!(root.ok && root.status === 200 && validKey(root.body) === key)) return { status: "no_key", urls: 0, detail: `the site publishes its key only at ${keyUrl}; IndexNow needs it at ${rootLocation} to cover the whole site (a change for the site's developer)` };
+  }
   const sitemap = await readSitemapUrls(origin, host.replace(/^www\./, "")).catch(() => null);
   if (!sitemap?.length) return { status: "no_sitemap", urls: 0 };
   const entries = sitemap.filter((e) => new URL(e.loc).hostname === host).map((e) => ({ loc: e.loc, lastmod: e.lastmod ? e.lastmod.toISOString() : null }));
@@ -74,7 +80,7 @@ export async function notifyIndexNow(businessId: string, now = new Date(), opts:
   if (opts.dryRun) return { status: urls.length ? "sent" : "nothing_new", urls: urls.length, detail: urls.slice(0, 5).join(" ") };
   let result: NotifyResult = { status: "nothing_new", urls: 0 };
   if (urls.length) {
-    const res = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify({ host, key, keyLocation: keyUrl, urlList: urls }), signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    const res = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify({ host, key, keyLocation: rootLocation, urlList: urls }), signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const ok = res?.status === 200 || res?.status === 202;
     result = ok ? { status: "sent", urls: urls.length } : { status: "rejected", urls: urls.length, detail: res ? `IndexNow answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}` : "no response" };
     await db.execute(sql`insert into jobs (business_id, type, status, payload) values (${businessId}::uuid, 'indexnow_submit', ${ok ? "completed" : "failed"}, ${JSON.stringify({ at: now.toISOString(), httpStatus: res?.status ?? null, count: urls.length, urls: urls.slice(0, 100), detail: result.detail ?? null })}::jsonb)`);
