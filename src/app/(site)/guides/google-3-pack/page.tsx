@@ -140,7 +140,7 @@ export default function Google3PackGuidePage() {
         <h3>Step 2: Build and clean up citations</h3>
         <p>
           Your business name, address, and phone (NAP) should match exactly across Google, Yelp, Apple Maps,
-          Bing, Facebook, and 50+ local directories. Mismatches confuse Google's algorithm and hurt prominence.
+          Bing, Facebook and the other directories you appear on. Conflicting details send customers to the wrong place and leave search engines unsure which is right.
           GravyBlock checks that your name, phone and address agree across your website, Google, and where connected Yelp and Facebook, and alerts you when they drift.
         </p>
         <h3>Step 3: Grow your Google reviews</h3>

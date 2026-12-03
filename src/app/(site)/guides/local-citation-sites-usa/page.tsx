@@ -153,40 +153,35 @@ export default function LocalCitationSitesUSAPage() {
         <h2>Citation consistency: the #1 mistake local businesses make</h2>
         <p>
           Building citations is only half the job. The other half is <strong>keeping them consistent</strong>.
-          If your business is listed as "Joe's Plumbing LLC" on Google but "Joes Plumbing" on Yelp and
-          "Joe's Plumbing" on Facebook — that inconsistency costs you ranking power.
+          If your phone number or address differs from one listing to another, customers can end up calling the
+          wrong number or driving to the wrong place, and search engines have conflicting information about you.
         </p>
         <p>
           Common consistency problems:
         </p>
         <ul>
-          <li>Old address from a previous location still live on 20+ directories</li>
-          <li>Phone number changed but only updated on Google</li>
-          <li>Franchise vs. independently-owned name inconsistencies</li>
-          <li>Duplicate listings on the same platform (two Yelp pages for the same business)</li>
+          <li>An old address from a previous location still showing on directories</li>
+          <li>A phone number changed on Google but nowhere else</li>
+          <li>Different business names used in different places</li>
+          <li>Duplicate listings on the same platform</li>
         </ul>
         <p>
-          GravyBlock audits your citation footprint automatically and builds a fix queue when it finds
-          mismatches or missing listings.{" "}
-          <Link href="/scan">Run a free citation audit for your business →</Link>
+          Compare your Google listing with your own website using the free{" "}
+          <Link href="/tools/nap-consistency-checker">NAP consistency checker</Link>, or{" "}
+          <Link href="/scan">run a free visibility scan</Link>.
         </p>
 
         <h2>How many citations do you need?</h2>
         <p>
-          There's no magic number, but research from BrightLocal and Whitespark consistently shows that
-          businesses in the Google 3-Pack have 50–80+ citations on average, while those ranking in positions
-          4–10 have significantly fewer. For competitive industries (legal, medical, home services) in
-          large cities, 100+ citations from quality sources is a baseline.
-        </p>
-        <p>
-          More important than volume: <strong>quality and consistency</strong>. a smaller set of consistent, high-authority
-          citations is generally worth more than a long list with mismatched data across low-authority directories.
+          There is no reliable magic number. Start with the essential listings, add the ones your customers
+          actually use in your industry and area, and keep every one of them accurate. A smaller set of correct
+          listings is worth more than a long list with conflicting details.
         </p>
 
         <h2>Automating citation building</h2>
         <p>
-          Manually submitting to 50+ directories and keeping them updated is time-consuming. Tools
-          automate this in different ways:
+          Submitting to many directories by hand and keeping them updated takes time. Tools
+          help in different ways:
         </p>
         <ul>
           <li><strong>Yext / Uberall</strong> — sync your data to their publisher network. Check current plans.</li>
