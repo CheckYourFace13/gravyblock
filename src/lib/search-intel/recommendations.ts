@@ -230,7 +230,11 @@ export async function syncRecommendations(businessId: string, candidates: Improv
     let stillLive: boolean | null = null;
     if (ex && ex.status === "verified") {
       inv = inv ?? (await siteInventory(businessId));
-      const ev = await liveImplementation(ex.improvement as Improvement, (ex.baseline as PageSnap[] | null) ?? null, inv, now, businessId).catch(() => null);
+      const was = ex.improvement as Improvement;
+      // a regression means the thing that proved it is gone. For searches the site was missing that is "no live page serves them any more"; the stricter
+      // rule for NEW completions (a new or changed page) must never be applied backwards, or finished work would look broken
+      const asServed: Improvement = was.kind === "new_demand" || was.kind === "seasonal" ? { ...was, coverageKnown: [], demandMode: undefined, title: "" } : was;
+      const ev = await liveImplementation({ ...asServed, targetQueries: targetQueriesOf(was) }, (ex.baseline as PageSnap[] | null) ?? null, inv, now, businessId).catch(() => null);
       stillLive = ev ? ev.implemented : null;
     }
     const decision = onSeen(ex ? { status: ex.status as Status, verifiedAt: d(ex.verified_at), occurrence: Number(ex.occurrence) } : null, now, stillLive);
