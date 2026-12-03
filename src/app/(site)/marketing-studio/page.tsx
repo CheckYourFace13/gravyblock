@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   title: "GravyBlock Marketing Studio: short marketing videos from your real website",
   description: "Marketing Studio makes short marketing videos from your real website. Every video is emailed to you for review before anything is published.",
   alternates: { canonical: "/marketing-studio" },
+  // not part of any customer plan yet, so the page is reachable but kept out of search until customers can use it
+  robots: { index: false, follow: true },
 };
 
 const STEPS = [
@@ -30,6 +32,9 @@ export default function MarketingStudioPage() {
           </div>
         </div>
       </section>
+      <p className="mx-auto max-w-4xl px-4 pt-8 text-sm text-zinc-600 sm:px-6">
+        Availability: Marketing Studio is in use on businesses GravyBlock operates itself. It is not yet part of the customer plan.
+      </p>
       <WebsiteVideo slot="marketing-studio" heading="Marketing Studio" />
       <section className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
         <ol className="grid gap-6 sm:grid-cols-3">

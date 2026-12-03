@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { sendFunnelBeacon } from "@/components/funnel-beacon";
 import { generateReplyAction, type ReplyResult } from "./actions";
 
 const SCAN_HREF = "/scan?utm_source=tool&utm_medium=review_reply&utm_campaign=free_tool";
@@ -17,7 +18,11 @@ export function ReplyGenerator() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setCopied(false);
-    start(async () => setResult(await generateReplyAction({ review, businessName: business, tone })));
+    start(async () => {
+      const r = await generateReplyAction({ review, businessName: business, tone });
+      if (r.ok) sendFunnelBeacon("tool_used", "review_reply");
+      setResult(r);
+    });
   }
 
   return (

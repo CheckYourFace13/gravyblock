@@ -28,7 +28,7 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
         <li>
           <strong>Scan and report information.</strong> The business name, city or address, and website you enter, plus public
           information we retrieve about that business (for example its Google listing, public reviews, and the content of its
-          website). If you unlock a report we also collect your name and email address.
+          website). Reading a report needs no email. If you ask us to email you a copy, we also collect your name (if given) and email address.
         </li>
         <li>
           <strong>Account and billing information.</strong> Your email address and business details when you subscribe. Payments

@@ -67,6 +67,20 @@ export default function IndustriesIndexPage() {
         </ul>
       </section>
 
+      <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-zinc-900">Looking for your trade?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+          See what GravyBlock does for <Link href="/for-plumbers" className="text-red-800 underline">plumbers</Link> and{" "}
+          <Link href="/for-contractors" className="text-red-800 underline">contractors</Link>, for{" "}
+          <Link href="/for-dentists" className="text-red-800 underline">dental practices</Link>,{" "}
+          <Link href="/for-chiropractors" className="text-red-800 underline">chiropractors</Link>,{" "}
+          <Link href="/for-salons" className="text-red-800 underline">salons and spas</Link> and other{" "}
+          <Link href="/for-health-wellness" className="text-red-800 underline">health and wellness businesses</Link>, for{" "}
+          <Link href="/for-lawyers" className="text-red-800 underline">law firms</Link> and for{" "}
+          <Link href="/for-real-estate-agents" className="text-red-800 underline">real estate agents</Link>.
+        </p>
+      </section>
+
       <div className="mt-10 flex flex-wrap gap-3">
         <Link
           href="/scan"

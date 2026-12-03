@@ -38,6 +38,7 @@ export default function GlossaryPage() {
       </h1>
       <p className="mt-4 text-lg text-zinc-600">
         Plain-English definitions for local SEO and AI search terms — written so you can understand what matters and why.
+        Quoting a figure? See <Link href="/local-seo-statistics" className="text-red-800 underline">how to check local SEO statistics against primary sources</Link>.
       </p>
 
       <ul className="mt-10 divide-y divide-zinc-100">

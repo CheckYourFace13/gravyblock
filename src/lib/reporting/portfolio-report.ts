@@ -1,3 +1,4 @@
+import { SCAN_START, SCAN_VIEW } from "@/lib/events/scan-funnel";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { getInternalBusinesses } from "./classification";
@@ -113,7 +114,7 @@ export async function gatherPortfolioReport(windowDays = 7): Promise<PortfolioRe
       with y as (select session_id, min(coalesce(utm_campaign, '(no campaign)')) campaign from funnel_events
                  where utm_source = 'youtube' and session_id is not null and created_at >= ${from}::timestamptz and created_at < ${to}::timestamptz group by 1)
       select y.campaign, count(distinct y.session_id)::int sessions,
-             count(*) filter (where e.event_type = 'scan_started')::int ss, count(*) filter (where e.event_type = 'scan_completed')::int sc,
+             count(*) filter (where ${SCAN_START})::int ss, count(*) filter (where e.event_type = 'scan_completed')::int sc,
              count(*) filter (where e.event_type in ('checkout_started', 'checkout_completed'))::int co, count(*) filter (where e.event_type = 'lead_form_submitted')::int le
       from y join funnel_events e on e.session_id = y.session_id where true ${internalSessions}
       group by 1 order by 2 desc`));
@@ -191,10 +192,10 @@ export async function gatherPortfolioReport(windowDays = 7): Promise<PortfolioRe
   const scanFunnel = await measure("portfolio.scanFunnel", async () => {
     const excl = sql`and not exists (select 1 from funnel_events x where x.session_id = e.session_id and x.metadata->>'excluded' is not null) ${internalIds.length ? sql`and not exists (select 1 from funnel_events i where i.session_id = e.session_id and i.business_id in (${sql.join(internalIds.map((id) => sql`${id}::uuid`), sql`, `)}))` : sql``}`;
     const r = rowsOf<{ views: number; eng: number; inter: number; subm: number; fail: number; done: number }>(await db.execute(sql`
-      select count(distinct e.session_id) filter (where e.event_type = 'scan_started')::int views,
+      select count(distinct e.session_id) filter (where ${SCAN_VIEW})::int views,
              count(distinct e.session_id) filter (where e.event_type = 'page_engaged')::int eng,
              count(distinct e.session_id) filter (where e.event_type = 'scan_form_interacted')::int inter,
-             count(distinct e.session_id) filter (where e.event_type = 'scan_submitted')::int subm,
+             count(distinct e.session_id) filter (where ${SCAN_START})::int subm,
              count(distinct e.session_id) filter (where e.event_type = 'scan_submit_failed')::int fail,
              count(distinct e.session_id) filter (where e.event_type = 'scan_completed')::int done
       from funnel_events e where e.created_at >= ${since}::timestamptz and e.session_id is not null ${excl}`));
@@ -269,7 +270,7 @@ export async function gatherPortfolioReport(windowDays = 7): Promise<PortfolioRe
     const youtube = attribution.ok ? attribution.value.reduce((a, v) => ({ s: a.s + v.sessions, c: a.c + v.scansCompleted, k: a.k + v.checkouts }), { s: 0, c: 0, k: 0 }) : null;
     const o = rowsOf<{ sent: number }>(await db.execute(sql`select count(*)::int sent from jobs where type = 'authority_outreach_sent' and created_at >= ${since}::timestamptz`));
     const cold = rowsOf<{ visits: number; scans: number; checks: number }>(await db.execute(sql`
-      select count(distinct session_id) filter (where event_type in ('scan_started', 'report_landed', 'pricing_viewed'))::int visits,
+      select count(distinct session_id) filter (where event_type in ('scan_page_viewed', 'scan_started', 'report_landed', 'pricing_viewed'))::int visits,
              count(distinct session_id) filter (where event_type = 'scan_completed')::int scans,
              count(distinct session_id) filter (where event_type = 'checkout_started')::int checks
       from funnel_events e where e.created_at >= ${since}::timestamptz and e.session_id is not null and e.utm_source = 'cold_outreach'

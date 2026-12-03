@@ -3,46 +3,46 @@ import Link from "next/link";
 import { GuideShell } from "@/components/guide-shell";
 
 export const metadata: Metadata = {
-  title: "Local Citation Sites USA — Complete List for 2026",
+  title: "32 US Local Citation Sites for 2026, by Priority and Industry",
   description:
-    "The most important local citation sites in the USA for 2026. Build NAP consistency across Google, Yelp, Apple Maps, Bing, Facebook, and 50+ directories. Free citation audit.",
+    "32 US directories where a local business can list its name, address and phone: the essentials first, then industry and general sites. With a free NAP consistency check.",
   alternates: { canonical: "/guides/local-citation-sites-usa" },
   openGraph: {
-    title: "Local Citation Sites USA — Complete List for 2026",
-    description: "Top US citation directories for local SEO. Get listed, stay consistent.",
+    title: "32 US Local Citation Sites for 2026",
+    description: "32 US citation directories by priority and industry. Get listed and keep your details consistent.",
   },
 };
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
-  name: "Local Citation Sites USA — Complete List for 2026",
-  description: "The most important local citation directories in the USA for local SEO. Covers general directories, industry-specific, and city-level sites.",
+  name: "32 US Local Citation Sites for 2026",
+  description: "32 US local citation directories: essential, industry-specific and general sites.",
   url: "https://gravyblock.com/guides/local-citation-sites-usa",
 };
 
 const TIER_1 = [
-  { name: "Google Business Profile", url: "https://business.google.com", note: "Most important citation. Powers the Google Map Pack." },
+  { name: "Google Business Profile", url: "https://business.google.com", note: "The listing behind your appearance in Google Search and Maps. Do this first." },
   { name: "Yelp", url: "https://biz.yelp.com", note: "High-authority. Critical for restaurants, service businesses, health." },
-  { name: "Apple Maps", url: "https://mapsconnect.apple.com", note: "Default map on all Apple devices. Often overlooked." },
-  { name: "Bing Places", url: "https://www.bingplaces.com", note: "Microsoft search. Feeds Cortana and Teams location data." },
-  { name: "Facebook Business", url: "https://www.facebook.com/business", note: "High DA. Used by ChatGPT and local discovery platforms." },
+  { name: "Apple Maps (Apple Business)", url: "https://business.apple.com", note: "Maps on iPhone, iPad and Mac. Apple's listing tools now live in Apple Business." },
+  { name: "Bing Places", url: "https://www.bing.com/forbusiness/", note: "Your listing in Bing search and Bing Maps." },
+  { name: "Facebook Business", url: "https://www.facebook.com/business", note: "A business Page with your address and hours, which people also search inside Facebook." },
   { name: "Better Business Bureau (BBB)", url: "https://www.bbb.org", note: "Trust signal. Strong for service businesses." },
-  { name: "Foursquare", url: "https://business.foursquare.com", note: "Powers location data for many third-party apps." },
+  { name: "Foursquare", url: "https://business.foursquare.com", note: "A location data provider used by third-party apps." },
   { name: "Yellow Pages (YP.com)", url: "https://www.yellowpages.com", note: "Legacy directory still widely used for local data." },
-  { name: "MapQuest", url: "https://www.mapquest.com", note: "Pulls from Foursquare. Good for data consistency." },
-  { name: "Nextdoor", url: "https://nextdoor.com/pages", note: "Neighborhood-level. Very high trust for service businesses." },
+  { name: "MapQuest", url: "https://www.mapquest.com", note: "Maps and directions; keep the details matching your other listings." },
+  { name: "Nextdoor", url: "https://business.nextdoor.com", note: "Neighbourhood recommendations, useful for service businesses." },
 ];
 
 const TIER_2 = [
   { name: "Angi (formerly Angie's List)", url: "https://www.angi.com", note: "Critical for contractors, plumbers, HVAC, cleaners." },
-  { name: "HomeAdvisor", url: "https://www.homeadvisor.com", note: "Feeds Angi. Home services lead source." },
+  { name: "HomeAdvisor", url: "https://www.homeadvisor.com", note: "Part of the same company as Angi. Home services leads." },
   { name: "Thumbtack", url: "https://www.thumbtack.com", note: "Service professionals across all categories." },
   { name: "Houzz", url: "https://www.houzz.com", note: "Home improvement and interior design businesses." },
   { name: "TripAdvisor", url: "https://www.tripadvisor.com", note: "Restaurants, hotels, tourist businesses." },
   { name: "OpenTable", url: "https://www.opentable.com", note: "Restaurants only. Google integrates OpenTable reservation links." },
   { name: "Healthgrades", url: "https://www.healthgrades.com", note: "Doctors, dentists, therapists, and medical practices." },
-  { name: "Zocdoc", url: "https://www.zocdoc.com", note: "Medical professionals. Integrates with Google booking." },
+  { name: "Zocdoc", url: "https://www.zocdoc.com", note: "Medical professionals; patients can book appointments there." },
   { name: "Avvo", url: "https://www.avvo.com", note: "Lawyers and legal professionals." },
   { name: "Lawyers.com", url: "https://www.lawyers.com", note: "Legal directory. Strong for attorney SEO." },
   { name: "Realtor.com", url: "https://www.realtor.com", note: "Real estate agents and brokers." },
@@ -66,8 +66,8 @@ export default function LocalCitationSitesUSAPage() {
   return (
     <>
       <GuideShell
-        title="Local citation sites USA — complete list for 2026"
-        intro="A local citation is any mention of your business name, address, and phone number (NAP) on another website. The more consistent and widespread your citations are, the more Google trusts your business data — and the higher you rank in the Google Map Pack."
+        title="32 US local citation sites for 2026"
+        intro="A local citation is any mention of your business name, address, and phone number (NAP) on another website. Accurate, consistent citations help customers reach you and help search engines confirm your details."
         related={[
           { href: "/guides/google-3-pack", label: "What is the Google 3-Pack?" },
           { href: "/guides/how-to-rank-higher-in-google-maps", label: "How to rank higher in Google Maps" },
@@ -83,15 +83,18 @@ export default function LocalCitationSitesUSAPage() {
           mention your business.
         </p>
         <p>
-          Google uses citation consistency as a trust signal. If your business appears with the same name,
-          address, and phone number across 50+ authoritative sites, Google is more confident that your
-          listing is legitimate — and ranks it higher in local search results and the Google 3-Pack.
+          Google says local results are based mainly on relevance, distance and prominence, and that information
+          about a business from across the web is part of prominence. No number of directory listings guarantees a
+          position; what you control is that the listings that exist are accurate and agree with each other.
+        </p>
+        <p>
+          Check your own details first with the free <Link href="/tools/nap-consistency-checker">NAP consistency checker</Link>,
+          which compares your Google listing with what your website publishes.
         </p>
 
         <h2>Tier 1: Essential citation sites (do these first)</h2>
         <p>
-          These are the highest-authority directories. Every US local business should be listed on all of them
-          before building secondary citations.
+          The listings most customers are likely to meet. Claim the ones that fit your business before adding others.
         </p>
         <div className="not-prose mt-4 overflow-hidden rounded-2xl border border-zinc-200">
           {TIER_1.map((site, i) => (
@@ -110,8 +113,7 @@ export default function LocalCitationSitesUSAPage() {
 
         <h2>Tier 2: Industry-specific citation sites</h2>
         <p>
-          After the essential tier, add the sites relevant to your industry. Google treats industry-specific
-          citations as stronger relevance signals for those categories.
+          After the essential tier, add the sites relevant to your industry. They reach people who are already looking for your kind of business.
         </p>
         <div className="not-prose mt-4 overflow-hidden rounded-2xl border border-zinc-200">
           {TIER_2.map((site, i) => (

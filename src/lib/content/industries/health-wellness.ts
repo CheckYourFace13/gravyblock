@@ -31,7 +31,7 @@ export const healthWellnessPage: IndustryPageModel = {
   scanHelps: [
     "Score and verdict with prioritized findings across listing and site signals.",
     "Social presence sampling tied to your public homepage context.",
-    "Email-unlocked report sections for deeper fixes and workspace handoff.",
+    "The full report right after the scan, no email needed; emailing yourself a copy is optional.",
   ],
   ongoingBody:
     "GravyBlock keeps checking on a recurring schedule and does the eligible work automatically once your website and Google account are connected, so drift in your listing, site and reviews is caught and handled instead of piling up as a to-do list.",

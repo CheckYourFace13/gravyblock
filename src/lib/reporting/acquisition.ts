@@ -1,3 +1,4 @@
+import { SCAN_START } from "@/lib/events/scan-funnel";
 import { and, inArray, sql } from "drizzle-orm";
 import { getDb, businesses } from "@/lib/db";
 import { getStripeServerClient } from "@/lib/stripe/server";
@@ -113,7 +114,7 @@ type Row = { n: number };
 
 const uuidList = (ids: string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 
-async function distinctSessions(eventTypes: string[], since: Date, outreach: boolean, internalIds: string[]): Promise<number> {
+async function distinctSessions(eventTypes: string[], since: Date, outreach: boolean, internalIds: string[], extra: ReturnType<typeof sql> = sql``): Promise<number> {
   const db = getDb();
   if (!db) throw new Error("database unavailable");
   const types = sql.join(eventTypes.map((t) => sql`${t}`), sql`, `);
@@ -128,7 +129,7 @@ async function distinctSessions(eventTypes: string[], since: Date, outreach: boo
     from funnel_events e
     where e.event_type in (${types}) and e.session_id is not null and e.created_at >= ${ts(since)}
       and e.session_id ${outreach ? sql`in` : sql`not in`} ${outreachSessions}
-      ${internalFilter}`)) as unknown as Row[];
+      ${internalFilter} ${extra}`)) as unknown as Row[];
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -171,8 +172,8 @@ export async function getPublicFunnel(since: Date): Promise<PublicFunnel> {
   const internal = internalMetric.value;
   const c = (label: string, types: string[]) => orNull(`public ${label}`, () => distinctSessions(types, since, false, internal));
   const [visitors, scanStarted, scanCompleted, unlocked, startClicked, checkoutStarted, paid] = await Promise.all([
-    c("visitors", ["scan_started", "pricing_viewed", "report_landed"]),
-    c("scan started", ["scan_started"]),
+    c("visitors", ["scan_page_viewed", "scan_started", "pricing_viewed", "report_landed"]),
+    orNull("public scan started", () => distinctSessions(["scan_started", "scan_submitted"], since, false, internal, sql`and ${SCAN_START}`)),
     c("scan completed", ["scan_completed"]),
     c("unlocked", ["report_unlocked"]),
     c("start clicked", ["scale_cta_clicked"]),

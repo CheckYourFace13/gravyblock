@@ -2,7 +2,9 @@ import { getDb, funnelEvents } from "@/lib/db";
 
 export type FunnelEventType =
   | "report_landed"
+  | "scan_page_viewed"
   | "scan_started"
+  | "tool_used"
   | "scan_completed"
   | "report_unlocked"
   | "pricing_viewed"

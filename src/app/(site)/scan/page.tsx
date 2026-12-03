@@ -5,9 +5,9 @@ import Link from "next/link";
 import { ScanForm } from "@/components/scan-form";
 
 const baseMetadata: Metadata = {
-  title: "Free local SEO scan — see your visibility score in 60 seconds",
+  title: "Free local SEO scan: see your Google visibility score",
   description:
-    "Free Google visibility scan for local businesses. See your score, top ranking problems, and a prioritized fix list in under 60 seconds. No credit card required.",
+    "Free Google visibility scan for local businesses. See your score, top ranking problems, and a prioritized fix list, usually in about a minute. No email or credit card required.",
   // Canonical without query params — prevents /scan?vertical=X&location=Y
   // variants from being indexed as separate pages.
   alternates: { canonical: "https://gravyblock.com/scan" },
@@ -79,12 +79,12 @@ export default async function ScanPage({ searchParams }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppSchema) }}
       />
-      <FunnelBeacon eventType="scan_started" />
+      <FunnelBeacon eventType="scan_page_viewed" />
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <div className="mx-auto max-w-3xl text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-red-800">Free scan</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-zinc-900">
-          See your Google visibility score in 60 seconds.
+          See your Google visibility score, usually in about a minute.
         </h1>
         <p className="mt-4 text-lg text-zinc-600">
           Find your business, get a score across 6 ranking factors, and see what is holding you back and what GravyBlock would do about it. Free, no credit card.

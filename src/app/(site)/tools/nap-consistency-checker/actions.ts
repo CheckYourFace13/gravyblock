@@ -3,27 +3,35 @@
 import { getGooglePlaceDetails } from "@/lib/integrations/google-places";
 import { safeFetchText } from "@/lib/net/safe-fetch";
 import { factsFromHtml } from "@/lib/truth/extract";
-import { addrKey, digits, nameKey } from "@/lib/citations/engine";
+import { digits, nameKey } from "@/lib/citations/engine";
+import { addressesMatch } from "@/lib/tools/address";
 import { allow, clientKey } from "@/lib/tools/rate-limit";
 
 export type NapRow = {
   field: "Business name" | "Address" | "Phone";
   google: string | null;
   website: string | null;
-  status: "match" | "different" | "not_on_website" | "not_on_google";
+  status: "match" | "different" | "not_on_website" | "not_on_google" | "couldnt_check";
 };
 
 export type NapResult =
   | { ok: true; businessName: string; website: string | null; websiteChecked: boolean; rows: NapRow[] }
   | { ok: false; error: string };
 
-function compare(google: string | null, sites: string[], norm: (s: string) => string): { website: string | null; status: NapRow["status"] } {
+function compare(google: string | null, sites: string[], same: (a: string, b: string) => boolean, checked: boolean): { website: string | null; status: NapRow["status"] } {
+  // an unreadable website is unknown, never "missing"
+  if (!checked) return { website: null, status: "couldnt_check" };
   if (!google) return { website: sites[0] ?? null, status: "not_on_google" };
   if (!sites.length) return { website: null, status: "not_on_website" };
-  const g = norm(google);
-  const hit = sites.find((s) => norm(s) === g || (g && norm(s).includes(g)) || (norm(s) && g.includes(norm(s))));
+  const hit = sites.find((s) => same(google, s));
   return hit ? { website: hit, status: "match" } : { website: sites[0], status: "different" };
 }
+
+const loose = (norm: (s: string) => string) => (a: string, b: string) => {
+  const x = norm(a);
+  const y = norm(b);
+  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
+};
 
 /** Compares a business's Google listing with what its own website publishes, using the same normalization as the paid citation engine. */
 export async function checkNapAction(placeId: string): Promise<NapResult> {
@@ -45,9 +53,9 @@ export async function checkNapAction(placeId: string): Promise<NapResult> {
       }
     }
     const rows: NapRow[] = [
-      { field: "Business name", google: place.displayName || null, ...compare(place.displayName || null, sites.name, nameKey) },
-      { field: "Address", google: place.formattedAddress || null, ...compare(place.formattedAddress || null, sites.address, addrKey) },
-      { field: "Phone", google: place.phone || null, ...compare(place.phone || null, sites.phone, digits) },
+      { field: "Business name", google: place.displayName || null, ...compare(place.displayName || null, sites.name, loose(nameKey), websiteChecked) },
+      { field: "Address", google: place.formattedAddress || null, ...compare(place.formattedAddress || null, sites.address, addressesMatch, websiteChecked) },
+      { field: "Phone", google: place.phone || null, ...compare(place.phone || null, sites.phone, (a, b) => digits(a).slice(-10) === digits(b).slice(-10) && digits(a).length >= 7, websiteChecked) },
     ];
     return { ok: true, businessName: place.displayName, website: place.website ?? null, websiteChecked, rows };
   } catch {

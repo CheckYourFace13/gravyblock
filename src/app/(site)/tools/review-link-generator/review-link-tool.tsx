@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { sendFunnelBeacon } from "@/components/funnel-beacon";
 import { captureToolLead, type ToolLeadResult } from "../tool-lead-actions";
 
 type PlaceCandidate = {
@@ -103,7 +104,10 @@ export function ReviewLinkTool() {
             <button
               key={c.placeId}
               type="button"
-              onClick={() => setSelected(c)}
+              onClick={() => {
+                  sendFunnelBeacon("tool_used", "review_link");
+                  setSelected(c);
+                }}
               className="flex w-full items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left hover:border-red-300 hover:bg-red-50/40"
             >
               <span>

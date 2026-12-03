@@ -30,7 +30,7 @@ export const localRetailPage: IndustryPageModel = {
     "Assistants favor shops with corroborated specialties. If your site says artisan gifts but your profile says general store, you lose the crisp recommendation.",
   scanHelps: [
     "Readiness score and verdict with top findings across listing, site, and sampled signals.",
-    "Report sections after unlock for deeper fixes and email handoff.",
+    "The full report right after the scan, no email needed; emailing yourself a copy is optional.",
     "Recurring monitoring and automatic work once your website and Google account are connected.",
   ],
   ongoingBody:

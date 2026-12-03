@@ -16,6 +16,7 @@
  * Statuses: consistent | drift_detected | not_found | unsupported_no_touch | needs_one_time_authorization
  */
 
+import { addressKey } from "@/lib/tools/address";
 import { hasFullAccess } from "@/lib/entitlement";
 import { and, eq, inArray } from "drizzle-orm";
 import { businessConfigs, businesses, citationMonitors, getDb, jobs, operatorTasks } from "@/lib/db";
@@ -31,7 +32,7 @@ type Db = NonNullable<ReturnType<typeof getDb>>;
 export const digits = (s: string) => s.replace(/\D/g, "").slice(-10);
 const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export const nameKey = (s: string) => alnum(s).replace(/\b(llc|inc|co|corp|ltd|the)\b/g, "").replace(/\s+/g, " ").trim();
-export const addrKey = (s: string) => alnum(s).split(" ").slice(0, 3).join(" "); // street number + first street words
+export const addrKey = (s: string) => addressKey(s); // street number + street words, with directions and street types written one way
 
 function distinct(values: string[], norm: (s: string) => string): string[] {
   return [...new Set(values.map(norm).filter(Boolean))];

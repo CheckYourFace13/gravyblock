@@ -59,7 +59,7 @@ export default function GoPage() {
           <div className="lg:sticky lg:top-8">
             <div className="rounded-3xl border border-zinc-200 bg-white p-8 shadow-lg">
               <p className="text-xs font-bold uppercase tracking-widest text-red-700 mb-1">Free visibility scan</p>
-              <h2 className="text-2xl font-bold text-zinc-900">See your Google score in 60 seconds</h2>
+              <h2 className="text-2xl font-bold text-zinc-900">See your Google score, usually in about a minute</h2>
               <p className="mt-2 text-sm text-zinc-500">
                 Find out exactly why competitors outrank you. No credit card, no signup required to run your scan.
               </p>

@@ -377,6 +377,7 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
   const grouped = new Map<string, { type: string; subtype: string | null; impact: number; detail: string; urls: string[] }>();
   for (const b of briefRows) {
     if (b.subtype === "search_pages_dropped" || b.subtype === "search_low_ctr") continue; // already covered with fresher numbers above
+    if (b.subtype === "title_too_long" || b.subtype === "description_too_long") continue; // a character count alone is not a defect
     const ev = (b.evidence ?? {}) as { url?: string; path?: string; detail?: string };
     const detail = (briefEvidence(b.subtype, b.evidence) ?? ev.detail ?? JSON.stringify(b.evidence ?? "")).replace(/\s+/g, " ").slice(0, 240);
     const key = `${b.t}|${b.subtype ?? ""}`;

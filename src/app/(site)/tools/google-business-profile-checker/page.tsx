@@ -48,7 +48,8 @@ export default function GbpCheckerPage() {
         >
           Check my Google Business Profile — free
         </Link>
-        <p className="mt-3 text-sm text-zinc-500">Takes 30 seconds. No account required.</p>
+        <p className="mt-3 text-sm text-zinc-500">Usually about a minute. No account or email required.{" "}
+          <Link href="/blog/google-business-profile-not-showing-up" className="underline">Profile not showing up at all? Start with the troubleshooting checklist.</Link></p>
       </div>
 
       <section className="mt-14">
@@ -106,7 +107,7 @@ export default function GbpCheckerPage() {
       <div className="mt-14 rounded-2xl bg-zinc-900 p-8 text-white">
         <h2 className="text-2xl font-semibold">Run your free GBP check now</h2>
         <p className="mt-3 text-zinc-300">
-          Enter your business name and city. We will pull your Google data and score every signal in 30 seconds.
+          Enter your business name and city. We will pull your Google data and score each signal, usually in about a minute.
         </p>
         <div className="mt-6">
           <Link

@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
 const SESSION_COOKIE = "gb_visitor";
 const VALID_TYPES = new Set<FunnelEventType>([
   "report_landed",
+  "scan_page_viewed",
   "scan_started",
+  "tool_used",
   "scan_completed",
   "report_unlocked",
   "pricing_viewed",
@@ -83,6 +85,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ...(attributionToken ? { attributionToken } : {}),
       ...(excluded ? { excluded } : {}),
       ...(typeof p.proofType === "string" ? { proofType: p.proofType.slice(0, 40) } : {}),
+      // marks events recorded under the 2026-12 definitions: scan_started now means a scan was submitted (older rows meant the scan page was viewed)
+      ...(p.v === 2 ? { v: 2 } : {}),
       // short category only (a mode or a generic error text), never anything the visitor typed
       ...(typeof p.detail === "string" ? { detail: p.detail.slice(0, 80) } : {}),
     },

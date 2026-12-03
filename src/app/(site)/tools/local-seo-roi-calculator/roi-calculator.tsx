@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { sendFunnelBeacon } from "@/components/funnel-beacon";
 import Link from "next/link";
 
 const INDUSTRY_PRESETS: { label: string; jobValue: number; searches: number }[] = [
@@ -23,6 +24,13 @@ function money(n: number): string {
 }
 
 export function RoiCalculator() {
+  const used = useRef(false);
+  // counted once, when the visitor actually changes an input; the values entered are never sent
+  const markUsed = () => {
+    if (used.current) return;
+    used.current = true;
+    sendFunnelBeacon("tool_used", "roi_calculator");
+  };
   const [industryIdx, setIndustryIdx] = useState(0);
   const [searches, setSearches] = useState(INDUSTRY_PRESETS[0].searches);
   const [jobValue, setJobValue] = useState(INDUSTRY_PRESETS[0].jobValue);
@@ -42,7 +50,7 @@ export function RoiCalculator() {
   const yearlyRevenue = monthlyRevenue * 12;
 
   return (
-    <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+    <div onChangeCapture={markUsed} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("button")) markUsed(); }} className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
       {/* Industry */}
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2">Your industry</p>
       <div className="flex flex-wrap gap-2">

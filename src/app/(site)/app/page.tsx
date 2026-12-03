@@ -42,7 +42,7 @@ export default async function CustomerDashboardPage() {
       {!businesses.length ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-6">
           <p className="text-sm text-zinc-700">
-            We couldn&apos;t find businesses tied to this email yet. Use the same email on report unlock or billing, then sign in again.
+            We couldn&apos;t find businesses tied to this email yet. Use the same email you used for a saved report or billing, then sign in again.
           </p>
           <div className="mt-4">
             <Link href="/scan" className="inline-flex rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800">

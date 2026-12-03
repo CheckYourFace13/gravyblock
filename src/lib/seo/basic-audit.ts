@@ -201,11 +201,12 @@ export function findDefects(pages: PageSnapshot[], brand: string): Defect[] {
     const add = (type: DefectType, detail: string, base: number, fix: Defect["fix"]) => out.push({ type, path: p.path, url: p.url, detail, score: Math.round((base * w) / 100), fix });
     if (p.noindex) continue; // intentionally hidden pages are left alone
     if (!p.title) add("title_missing", "No <title> tag.", 90, { title: proposeTitle(p, brand) ?? undefined });
-    else if (p.title.length > 65) add("title_too_long", `Title is ${p.title.length} characters and will be truncated in results.`, 45, { title: proposeTitle(p, brand) ?? undefined });
+    // only clearly excessive lengths: Google may shorten or rewrite any snippet depending on the query and screen, so a few characters over is not a defect
+    else if (p.title.length > 90) add("title_too_long", `Title is ${p.title.length} characters, long enough that its end is likely to be cut in results.`, 30, { title: proposeTitle(p, brand) ?? undefined });
     else if (p.title.length < 15) add("title_too_short", `Title is only ${p.title.length} characters.`, 40, { title: proposeTitle(p, brand) ?? undefined });
     if (!p.description) add("description_missing", "No meta description; search engines will improvise a snippet.", 70, { description: proposeDescription(p) ?? undefined });
     else if (p.description.length < 50) add("description_too_short", `Meta description is only ${p.description.length} characters.`, 40, { description: proposeDescription(p) ?? undefined });
-    else if (p.description.length > 175) add("description_too_long", `Meta description is ${p.description.length} characters and will be cut off.`, 30, { description: proposeDescription(p) ?? undefined });
+    else if (p.description.length > 250) add("description_too_long", `Meta description is ${p.description.length} characters, long enough that much of it is unlikely to show.`, 20, { description: proposeDescription(p) ?? undefined });
     if (p.jsonLdTypes.length === 0) add("no_structured_data", "No structured data (JSON-LD) on the page.", 55, { jsonLd: proposeJsonLd(p, brand, origin) ?? undefined });
     if (!p.ogImage && p.images.length > 0) add("no_social_image", "No og:image: links shared on Facebook, LinkedIn, X and iMessage show no preview picture.", 62, { ogImage: p.images[0] });
     if (p.h1s.length === 0) add("no_h1", "No H1 heading.", 50, null);

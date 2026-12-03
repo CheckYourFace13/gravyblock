@@ -2,6 +2,7 @@
 
 import { openRouterChat } from "@/lib/integrations/openrouter";
 import { allow, clientKey } from "@/lib/tools/rate-limit";
+import { replyProblems, replySystemPrompt, sentimentOf } from "@/lib/tools/review-reply";
 
 export type ReplyResult = { ok: true; reply: string } | { ok: false; error: string };
 
@@ -19,22 +20,26 @@ export async function generateReplyAction(input: { review: string; businessName?
   }
   const business = (input.businessName ?? "").trim().slice(0, 80);
   const tone = TONES[(input.tone as keyof typeof TONES) ?? "professional"] ?? TONES.professional;
-  const text = await openRouterChat({
-    model: "openai/gpt-4o-mini",
-    maxTokens: 220,
-    temperature: 0.6,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You write public replies from a local business owner to a customer review. Rules: under 90 words; " +
-          `${tone}; thank the reviewer; for a negative review apologize sincerely, do not argue or blame, and invite them to contact the business directly; ` +
-          "never invent facts, offers, refunds, names or details that are not in the review; do not promise anything specific; no hashtags or emojis; " +
-          "sign with the business name only if one is provided. Output only the reply text.",
-      },
-      { role: "user", content: `${business ? `Business: ${business}\n` : ""}Review:\n${review}` },
-    ],
-  });
+  const system = replySystemPrompt(sentimentOf(review), tone);
+  const ask = (extra: string) =>
+    openRouterChat({
+      model: "openai/gpt-4o-mini",
+      maxTokens: 180,
+      temperature: 0.7,
+      messages: [
+        { role: "system", content: `${system}${extra}` },
+        { role: "user", content: `${business ? `Business: ${business}\n` : ""}Review:\n${review}` },
+      ],
+    });
+  let text = await ask("");
+  if (text) {
+    const first = replyProblems(text, review);
+    // one rewrite when a draft breaks a rule; a draft that still makes up a promise is never shown
+    if (first.stock.length || first.promises.length || first.tooLong) {
+      text = await ask(` Your previous draft broke the rules by using: ${[...first.stock, ...first.promises, ...(first.tooLong ? ["too many words"] : [])].join("; ")}. Write it again without that.`);
+      if (text && replyProblems(text, review).promises.length) text = null;
+    }
+  }
   if (!text) return { ok: false, error: "We could not write a reply right now. Please try again." };
   return { ok: true, reply: text.trim() };
 }

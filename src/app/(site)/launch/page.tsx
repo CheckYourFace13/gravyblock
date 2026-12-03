@@ -52,7 +52,7 @@ const faqs = [
   },
   {
     q: "Is the free scan actually free?",
-    a: "Yes. No credit card, no account. Search your business, get your score in 60 seconds. Enter your email to unlock the full report.",
+    a: "Yes. No credit card, no account and no email needed. Search your business and the full report opens when the scan finishes, usually in about a minute. Emailing yourself a copy is optional.",
   },
   {
     q: "How is this different from BrightLocal or Semrush?",
@@ -177,7 +177,7 @@ export default function LaunchPage() {
             Run your free scan. See where you stand.
           </h2>
           <p className="text-zinc-400 text-sm">
-            60 seconds. No credit card. If you decide to start GravyBlock, it is $29.99/month with a 30-day money-back guarantee after your first payment.
+            Usually about a minute. No credit card. If you decide to start GravyBlock, it is $29.99/month with a 30-day money-back guarantee after your first payment.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link href="/scan" className="rounded-full bg-white px-8 py-3.5 text-sm font-bold text-zinc-900 hover:bg-zinc-100">

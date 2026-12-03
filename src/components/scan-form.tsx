@@ -116,7 +116,7 @@ export function ScanForm({
   useEffect(() => {
     if (pending && !submittedOnce.current) {
       submittedOnce.current = true;
-      sendFunnelBeacon("scan_submitted", scanMode);
+      sendFunnelBeacon("scan_started", scanMode);
     }
     if (!pending) submittedOnce.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps

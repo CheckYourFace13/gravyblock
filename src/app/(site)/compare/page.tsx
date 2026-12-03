@@ -65,7 +65,7 @@ export default function CompareIndexPage() {
             "Google review replies posted automatically (Yelp and TripAdvisor reviews are monitored and flagged)",
             "AI search visibility (ChatGPT, Perplexity, Gemini)",
             "Competitor comparison in your free scan",
-            "Free visibility scan. Results in 60 seconds.",
+            "Free visibility scan. Results usually in about a minute.",
             "GravyBlock is $29.99/month. No agency needed.",
           ].map((f) => (
             <div key={f} className="flex items-start gap-2">

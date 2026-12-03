@@ -30,8 +30,8 @@ export const homeServicesPage: IndustryPageModel = {
     "Assistants and AI overviews favor businesses with clean entities: one name, one primary category story, consistent hours, and corroborating site content. Conflicting facts get dropped or summarized poorly.",
   scanHelps: [
     "A readiness score with a plain verdict so owners see priority at a glance.",
-    "Top findings on listing, site, and sampled visibility signals before email unlock.",
-    "Full report sections after unlock, including what to fix first for calls and bookings.",
+    "Findings on your listing, website and estimated local visibility as soon as the scan finishes.",
+    "What to fix first for calls and bookings, with no email needed to read it.",
   ],
   ongoingBody:
     "GravyBlock keeps checking on a recurring schedule and does the eligible work automatically once your website and Google account are connected, so drift in your listing, site and reviews is caught and handled instead of piling up as a to-do list.",

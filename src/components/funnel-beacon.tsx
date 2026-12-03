@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 type Props = {
-  eventType: "scan_started" | "pricing_viewed" | "report_landed" | "start_page_viewed";
+  eventType: "scan_page_viewed" | "pricing_viewed" | "report_landed" | "start_page_viewed";
   businessId?: string | null;
   reportPublicId?: string | null;
   /** Proof category shown on this page ("none" when no proof was shown). */
@@ -55,7 +55,7 @@ export function FunnelBeacon({ eventType, businessId, reportPublicId, proofType 
         keepalive: true,
       }).catch(() => {});
     };
-    if (eventType === "scan_started") for (const name of HUMAN_EVENTS) window.addEventListener(name, onHuman, { passive: true });
+    if (eventType === "scan_page_viewed") for (const name of HUMAN_EVENTS) window.addEventListener(name, onHuman, { passive: true });
     // Fire once per mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => {
@@ -69,7 +69,7 @@ export function FunnelBeacon({ eventType, businessId, reportPublicId, proofType 
 const HUMAN_EVENTS = ["pointerdown", "touchstart", "keydown", "scroll", "wheel"] as const;
 
 /** One-off first-party beacon for a behavior step (form interaction, submit, failure). `detail` is a short category, never text the visitor typed. */
-export function sendFunnelBeacon(eventType: "scan_form_interacted" | "scan_submitted" | "scan_submit_failed", detail?: string) {
+export function sendFunnelBeacon(eventType: "scan_form_interacted" | "scan_started" | "scan_submit_failed" | "tool_used", detail?: string) {
   try {
     const params = new URLSearchParams(window.location.search);
     void fetch("/api/events/track", {
@@ -77,6 +77,7 @@ export function sendFunnelBeacon(eventType: "scan_form_interacted" | "scan_submi
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         eventType,
+        v: 2,
         detail: detail ?? null,
         utmSource: params.get("utm_source"),
         utmMedium: params.get("utm_medium"),

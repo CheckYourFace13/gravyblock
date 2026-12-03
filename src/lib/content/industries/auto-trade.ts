@@ -30,7 +30,7 @@ export const autoTradePage: IndustryPageModel = {
     "Assistants summarize shops with corroborated services and strong entity consistency. If your site lists diesel but your profile does not, you may not show for the right intent.",
   scanHelps: [
     "Score and verdict with prioritized listing and site findings.",
-    "Top issues before unlock; deeper sections after email capture.",
+    "The full report right after the scan, no email needed; emailing yourself a copy is optional.",
     "Workspace handoff when you want recurring monitoring.",
   ],
   ongoingBody:

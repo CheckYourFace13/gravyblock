@@ -19,53 +19,51 @@ export type BlogPost = {
 export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "google-business-profile-not-showing-up",
-    title: "Google Business Profile Not Showing Up? Here's How to Fix It",
-    metaDescription: "If your Google Business Profile isn't appearing in Maps or local search, these are the most common reasons and exactly how to fix each one.",
+    title: "Google Business Profile Not Showing Up? A Troubleshooting Checklist",
+    metaDescription: "My business isn't showing up on Google: check verification, suspension, eligibility, address and pin settings, and what to look at on your phone, step by step.",
     publishedAt: "2026-05-01",
-    updatedAt: "2026-11-27",
-    body: `Your Google Business Profile isn't showing up in search, and you're losing customers to competitors who rank above you. If you're thinking "my business isn't showing up on Google," the cause is usually one of a handful of fixable problems. Here's why it happens and how to fix it.
+    updatedAt: "2026-12-03",
+    body: `If your business isn't showing up on Google, first find out which problem you have: the profile is **not appearing at all**, or it appears but **ranks below competitors**. The checks are different. Start with the quick test below.
+
+## Quick Check (2 Minutes, Works on a Phone)
+
+1. Open Google Maps on your phone and search your **exact business name plus your city**.
+2. If your profile appears, it exists and is public. Your question is about ranking: go to "How to Improve a Profile That Appears but Ranks Low" below.
+3. If it does not appear, sign in with the Google account that manages the business. In the Google Maps app, tap your profile picture and look for your business profile, or search your business name in Google Search while signed in to see your profile's editing panel.
+4. Read any notice on the profile: "Get verified", "Verification in progress", "Suspended" or "Pending review" each points to a section below.
 
 ## Why Is My Google Business Profile Not Showing Up?
 
-The most common reasons a GBP listing disappears or doesn't rank are: the listing is unverified, suspended, or has inconsistent NAP (Name, Address, Phone) data across the web. Google prioritizes listings with consistent, complete information.
-
-**The most common causes:**
-
-1. **Unverified listing** — If you haven't completed Google's postcard or video verification, your profile won't rank. Check status at business.google.com.
-2. **Suspended account** — Keyword stuffing in the business name, using a PO box as an address, or listing a service-area business with a virtual office can trigger suspension.
-3. **Incomplete profile** — Missing business hours, categories, photos, or description signals low quality to Google's algorithm.
-4. **NAP inconsistency** — If your name, address, or phone number is different on Yelp, Facebook, YellowPages, or your own website, Google loses confidence in your listing.
-5. **Low review count** — Profiles with under 10 reviews rarely appear in the competitive top-3 Map Pack.
-6. **No recent activity** — An active profile gives searchers current information. Listings with no posts, no new photos and no Q&As for a long time can look abandoned.
+The usual reasons a profile is missing are that it is not verified, it has been suspended or restricted, the business is not eligible, or it is new or recently edited and still under review.
 
 ## Google Maps Doesn't Show My Business: What to Check
 
-If you can't find your business on Google Maps at all (not just lower down the list), work through these in order:
+Work through these in order:
 
-1. **Verification is incomplete or pending.** A profile that isn't verified, or whose verification is still being reviewed, may not appear in Maps. Open your profile while signed in to Google and look for a "Get verified" or "Verification in progress" message.
+1. **Verification is incomplete or pending.** A profile that isn't verified, or whose verification is still being reviewed, may not appear in Maps. Follow the verification method Google offers you on the profile.
 2. **The profile is suspended or restricted.** Google shows a notice on the profile when this happens. Fix the cause (often a business name with extra keywords, a virtual office or PO box address, or a duplicate profile), then submit a reinstatement request through Google's form. Don't create a new profile to get around it.
 3. **The business isn't eligible for a profile.** Google Business Profiles are for businesses that meet customers in person during their stated hours, at a location or at the customer's address. Online-only businesses generally aren't eligible.
 4. **The address is hidden for a service-area business.** If you serve customers at their location and hid your address, you won't appear as a pin on a street address. You can still appear for searches within the service areas you set, so check those areas are correct.
 5. **The pin is in the wrong place.** Check the map marker in your profile's address settings and move it to your real entrance if it's off.
-6. **The profile is new or was just edited.** New profiles and important edits (name, address, category) are reviewed by Google before they show, which can take some time. Check the profile for a "pending" or "under review" message before making more changes.
-7. **You're searching from far away or for the wrong thing.** Search your exact business name, or search Maps while zoomed in on your area. Appearing for "plumber near me" is a ranking question, covered in the steps below, not a visibility problem.
+6. **The profile is new or was just edited.** New profiles and important edits (name, address, category) are reviewed by Google before they show, which can take some time. Check for a "pending" or "under review" message before making more changes.
+7. **You're searching from far away or for the wrong thing.** Search your exact business name, or search Maps while zoomed in on your area.
 
-## How to Fix a GBP That Isn't Ranking
+You can check what Google currently shows for your business with the free [Google Business Profile checker](/tools/google-business-profile-checker).
 
-> The single fastest fix most businesses can make is completing every field in their profile and posting an update at least once per week.
+## How to Improve a Profile That Appears but Ranks Low
 
-**Step-by-step:**
+Google says local results are based mainly on **relevance**, **distance** and **prominence**. You cannot change distance. You can work on the other two:
 
-1. Log in to [business.google.com](https://business.google.com) and check your verification status.
-2. Make sure your business name matches your signage exactly — no added keywords.
-3. Fill out every section: description, services, products, hours, and at least 10 photos.
-4. Post a Google Business Profile update this week (news, offer, or event).
-5. Audit your listings on Yelp, Bing Places, Facebook, and Apple Maps — name, address, and phone must be identical everywhere.
-6. Ask your last 10 customers to leave a Google review.
+1. Use your real business name exactly as on your signage, with no added keywords.
+2. Pick the most accurate primary category, and add secondary categories only for services you really offer.
+3. Complete the description, services or products, opening hours (including holidays) and add real photos.
+4. Keep your name, address and phone number consistent across your website and other listings. The free [NAP consistency checker](/tools/nap-consistency-checker) compares your Google listing with your website.
+5. Ask customers for honest reviews and reply to the ones you get.
+6. Make sure your website clearly says what you do and where.
 
-**Bottom line:** Most GBP visibility problems come down to three things — incomplete profiles, inconsistent citations, and low review velocity. Fixing those three gives your listing its best chance of appearing; how long that takes varies by market and competition.
+For the full picture of the map results, see [what the Google 3-Pack is](/guides/google-3-pack) and [how to rank higher in Google Maps](/guides/how-to-rank-higher-in-google-maps). How long changes take varies by market and competition, and no change guarantees a position.
 
-[Run a free GravyBlock scan to see exactly what's holding your listing back →](/scan)`,
+[Run a free GravyBlock scan to see what may be holding your listing back →](/scan)`,
   },
   {
     slug: "how-to-get-more-google-reviews",
@@ -193,7 +191,7 @@ ChatGPT, Perplexity, Google AI Overviews, and Microsoft Copilot all pull local b
     title: "How to Rank in the Google Maps Top 3 (The Local Pack)",
     metaDescription: "Why the Google Maps top 3 matters, how local ranking works in general terms, and what you can do to improve your position.",
     publishedAt: "2026-05-09",
-    updatedAt: "2026-10-07",
+    updatedAt: "2026-12-03",
     body: `The three businesses that appear in Google Maps when someone searches "plumber near me" capture most of the calls. Here's the algorithm behind those rankings and how to earn your spot.
 
 ## How Google Decides Who Gets in the Top 3
@@ -206,7 +204,9 @@ Google's local ranking algorithm uses three main factors:
 
 **Prominence** — How well-known and trusted your business is. This is the factor you can most directly influence through reviews, citations, links, and content.
 
-For a side-by-side look at how the map pack differs from regular organic results and from Google Ads, see [what the Google 3-Pack is and how you get in it](/guides/google-3-pack).
+For a side-by-side look at how the map pack differs from regular organic results and from Google Ads, see [what the Google 3-Pack is and how you get in it](/guides/google-3-pack). If your profile does not appear at all, start with the [Business Profile not showing up checklist](/blog/google-business-profile-not-showing-up) instead.
+
+Before repeating a ranking figure you read somewhere, [check it against a primary source](/local-seo-statistics).
 
 > Industry surveys of local SEO professionals, such as Whitespark's annual Local Search Ranking Factors study, have generally ranked Google Business Profile signals (completeness, category, reviews) among the most influential factors for local pack rankings.
 
@@ -692,7 +692,7 @@ GravyBlock is a single-price option that automatically decides and does a define
 
 **Bottom line:** If you have an in-house marketing person or work with an agency, BrightLocal gives you the best reporting. If you're a small business owner who wants a single-price option that decides and does that work automatically, GravyBlock may fit. Results are not guaranteed.
 
-[Start your free GravyBlock scan and see your visibility score in 60 seconds →](/scan)`,
+[Start your free GravyBlock scan and see your visibility score, usually in about a minute →](/scan)`,
   },
   {
     slug: "google-business-profile-posts",

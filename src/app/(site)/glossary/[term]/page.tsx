@@ -84,6 +84,13 @@ export default async function GlossaryTermPage({ params }: Props) {
         <p className="mt-3 text-base leading-relaxed text-zinc-700">{entry.expanded}</p>
       </div>
 
+      {entry.slug === "google-business-profile" && (
+        <p className="mt-6 text-sm text-zinc-700">
+          Profile missing from Search or Maps? Follow the{" "}
+          <Link href="/blog/google-business-profile-not-showing-up" className="font-medium text-red-800 underline">troubleshooting checklist</Link>.
+        </p>
+      )}
+
       {relatedEntries.length > 0 && (
         <div className="mt-10 rounded-2xl border border-zinc-200 bg-zinc-50 p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Related terms</p>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { sendFunnelBeacon } from "@/components/funnel-beacon";
 import { checkNapAction, type NapResult } from "./actions";
 
 type Candidate = { placeId: string; displayName: string; formattedAddress?: string };
@@ -14,6 +15,7 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   different: { text: "Different", cls: "bg-red-50 text-red-800 border-red-200" },
   not_on_website: { text: "Not found on your homepage", cls: "bg-amber-50 text-amber-800 border-amber-200" },
   not_on_google: { text: "Missing on Google", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  couldnt_check: { text: "Couldn't check", cls: "bg-zinc-100 text-zinc-700 border-zinc-300" },
 };
 
 export function NapChecker() {
@@ -46,6 +48,7 @@ export function NapChecker() {
     setError(null);
     start(async () => {
       const r = await checkNapAction(c.placeId);
+      if (r.ok) sendFunnelBeacon("tool_used", "nap_checker");
       setResult(r);
       setCandidates(null);
     });
@@ -79,7 +82,7 @@ export function NapChecker() {
         <div className="mt-6">
           <h2 className="text-lg font-semibold text-zinc-900">{result.businessName}</h2>
           {!result.website ? <p className="mt-1 text-sm text-zinc-600">Your Google listing has no website, so there was nothing to compare against.</p> : null}
-          {result.website && !result.websiteChecked ? <p className="mt-1 text-sm text-zinc-600">We could not read {result.website}, so website details are missing below.</p> : null}
+          {result.website && !result.websiteChecked ? <p className="mt-1 text-sm text-zinc-600">We could not read {result.website}, so the website column could not be checked. This does not mean the details are missing from your site.</p> : null}
           <div className="mt-3 overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
             <table className="w-full text-left text-sm">
               <thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">

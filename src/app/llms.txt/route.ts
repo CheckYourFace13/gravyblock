@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@/lib/capabilities";
+import { OFFER } from "@/lib/offer";
 import { COMPARE_SLUGS } from "@/lib/content/compare-pages";
 
 export const dynamic = "force-static";
@@ -24,8 +25,8 @@ export function GET() {
     `- [Home](${SITE}/): what GravyBlock is`,
     `- [How it works](${SITE}/how-it-works): the learn, decide, do, verify, measure loop and one-time connections`,
     `- [Features](${SITE}/features): every capability, sorted into automatic, automatic after a connection, monitoring only, and not offered`,
-    `- [Pricing](${SITE}/pricing): the single GravyBlock plan and its price`,
-    `- [Free scan](${SITE}/scan): free local visibility score and report, no credit card`,
+    `- [Pricing](${SITE}/pricing): one plan, ${OFFER.priceLong} or ${OFFER.annualLabel} after a ${OFFER.trialLabel}`,
+    `- [Free scan](${SITE}/scan): free local visibility score and report, shown immediately; no email or credit card needed (emailing yourself a copy is optional)`,
     `- [Proof](${SITE}/proof): verified work on businesses GravyBlock operates itself`,
     `- [FAQ](${SITE}/faq)`,
     "",
@@ -45,6 +46,8 @@ export function GET() {
     `- [NAP consistency checker](${SITE}/tools/nap-consistency-checker)`,
     `- [Google review reply generator](${SITE}/tools/review-reply-generator)`,
     `- [Google Business Profile checker](${SITE}/tools/google-business-profile-checker)`,
+    `- [Google review link generator](${SITE}/tools/review-link-generator)`,
+    `- [Local SEO ROI calculator](${SITE}/tools/local-seo-roi-calculator): an estimate from the numbers you enter`,
     `- [AI visibility test](${SITE}/tools/ai-visibility-test)`,
     "",
     "## Policies and contact",

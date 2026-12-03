@@ -66,7 +66,7 @@ export type Improvement = {
   identityUrls: string[];
   /** short reference such as SR-1A2B3C, filled in from the stored recommendation so a developer can report back against it */
   ref?: string;
-  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss" | "index_gap" | "growth_plan";
+  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss" | "index_gap" | "growth_plan" | "external_audit";
   /** what kind of growth this is, in the owner's terms */
   category?: "technical recovery" | "CTR optimization" | "ranking improvement" | "new search demand" | "conversion";
   title: string;

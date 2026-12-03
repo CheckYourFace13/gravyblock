@@ -7,6 +7,8 @@ import { INDUSTRY_SLUGS } from "@/lib/content/industries/registry";
 import { getAllBlogPosts } from "@/lib/blog/posts";
 import { isCityHubIndexable, isCityIndustryIndexable, isLocalDirectoryIndexable } from "@/lib/seo/indexing";
 
+import { CONTENT_UPDATED } from "@/lib/seo/content-dates";
+
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 type Entry = MetadataRoute.Sitemap[number];
@@ -17,7 +19,8 @@ type Entry = MetadataRoute.Sitemap[number];
  * date (blog posts) sets one.
  */
 function entry(path: string, priority: number, changeFrequency: Entry["changeFrequency"] = "monthly"): Entry {
-  return { url: path === "" ? siteUrl : `${siteUrl}${path}`, changeFrequency, priority };
+  const updated = CONTENT_UPDATED[path];
+  return { url: path === "" ? siteUrl : `${siteUrl}${path}`, changeFrequency, priority, ...(updated ? { lastModified: new Date(updated) } : {}) };
 }
 
 const VERTICAL_PAGES = [
@@ -50,7 +53,6 @@ const staticRoutes: MetadataRoute.Sitemap = [
   entry("/features", 0.9),
   entry("/pricing", 0.9),
   entry("/scan", 0.9, "weekly"),
-  entry("/marketing-studio", 0.6, "monthly"),
   entry("/about", 0.5),
   entry("/contact", 0.5),
   entry("/support", 0.5),

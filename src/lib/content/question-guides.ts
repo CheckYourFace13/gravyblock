@@ -71,7 +71,7 @@ export const QUESTION_GUIDES: Record<string, QuestionGuide> = {
           body: "Do not buy reviews, create profiles for places where you have no staffed premises, stuff keywords into the name or description, or duplicate profiles for the same address. These shortcuts can lead to suspension, which costs far more than any gain. Results also take time: changes to a profile and its reviews usually show up over weeks, not days.",
         },
       ],
-      relatedLinks: [{ href: "/guides/google-3-pack", label: "The Google 3-Pack vs organic results vs Google Ads" }, ...related],
+      relatedLinks: [{ href: "/guides/google-3-pack", label: "The Google 3-Pack vs organic results vs Google Ads" }, { href: "/blog/google-business-profile-not-showing-up", label: "Business Profile not showing up? Troubleshooting checklist" }, ...related],
     },
   },
   "how-to-get-more-google-reviews": {

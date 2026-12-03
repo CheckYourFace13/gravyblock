@@ -133,6 +133,10 @@ export default function Google3PackGuidePage() {
           hours, photos (exterior, interior, team), and Q&amp;A. Google says complete, accurate information helps it
           match your profile to the right searches.
         </p>
+        <p>
+          If your profile does not appear at all, that is a different problem from ranking: work through the{" "}
+          <Link href="/blog/google-business-profile-not-showing-up">Business Profile not showing up checklist</Link> first.
+        </p>
         <h3>Step 2: Build and clean up citations</h3>
         <p>
           Your business name, address, and phone (NAP) should match exactly across Google, Yelp, Apple Maps,

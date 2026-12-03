@@ -30,7 +30,7 @@ export const propertyVenuesPage: IndustryPageModel = {
     "Summaries favor crisp amenity lists and corroborated policies. If your site says dog park but your profile omits pet fees, you create hesitation and bad tours.",
   scanHelps: [
     "Readiness score with prioritized fixes across GBP and homepage signals.",
-    "Top findings before unlock; deeper report after email capture.",
+    "The full report right after the scan, no email needed; emailing yourself a copy is optional.",
     "Recurring monitoring and automatic work once your website and Google account are connected.",
   ],
   ongoingBody:
