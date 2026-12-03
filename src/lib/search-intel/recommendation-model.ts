@@ -102,6 +102,8 @@ export function emailBucket(rec: EmailRec, now: Date): EmailBucket | null {
 
 /* ───────────── read-only verification of a deployed fix ───────────── */
 
+export const isUsableSnapshot = (s: { status: number | null }): boolean => s.status !== null && s.status < 400;
+
 export type PageSnap = {
   url: string;
   status: number | null;
@@ -160,7 +162,8 @@ const changed = (b: PageSnap | undefined, c: PageSnap): string[] => {
  */
 export function evaluateVerification(kind: string, issue: string, baseline: PageSnap[], current: PageSnap[], now: Date): VerifyResult {
   const at = now.toISOString();
-  const base = new Map(baseline.map((b) => [normalizeUrl(b.url), b]));
+  // a snapshot of an error page (the site mid-deploy, a gateway error) is not a "before": comparing against it would make any healthy page look changed
+  const base = new Map(baseline.filter(isUsableSnapshot).map((b) => [normalizeUrl(b.url), b]));
   const checks: Check[] = [];
   const unreachable = current.filter((c) => c.status === null);
   if (!current.length) return { deployed: null, level: "none", checks, at, note: "No page to check for this recommendation." };
@@ -276,7 +279,8 @@ export type LiveEvidence = { implemented: boolean; level: "defect_cleared" | "ch
  * A change being live is NOT a claim that search results improved.
  */
 export function implementationEvidence(r: { kind: string; title?: string; demandMode?: string; coverageKnown?: string[] }, baseline: PageSnap[], current: PageSnap[], coverage: Coverage[]): LiveEvidence | null {
-  const base = new Map(baseline.map((b) => [normalizeUrl(b.url), b]));
+  // a snapshot of an error page (the site mid-deploy, a gateway error) is not a "before": comparing against it would make any healthy page look changed
+  const base = new Map(baseline.filter(isUsableSnapshot).map((b) => [normalizeUrl(b.url), b]));
   const live = current.filter((c) => c.status !== null && c.status < 400);
   const checks: Check[] = [];
   // "the page already answers it, but Google shows the site for none of these searches": the page covered the searches when this was reported, so the work

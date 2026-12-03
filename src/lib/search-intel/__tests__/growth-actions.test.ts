@@ -53,3 +53,10 @@ test("customers get search monitoring only while paying and only with their own 
   assert.equal(derivedProfile(null), null);
   assert.ok(derivedProfile("Plumbing contractor")!.seeds.includes("plumbing contractor near me"));
 });
+
+test("an error page captured while a site was deploying is never treated as the state before the work", () => {
+  const broken = snapshotFromHtml(page, 502, "<title>502 Bad Gateway</title>", null, "2026-12-03T20:24:00Z");
+  assert.equal(implementationEvidence({ kind: "new_demand", coverageKnown: [page] }, [broken], [], covered)?.implemented, false);
+  const nowPage = snapshotFromHtml(page, 200, "<title>Email marketing for small business</title>", null, "2026-12-03T21:00:00Z");
+  assert.equal(implementationEvidence({ kind: "low_ctr" }, [broken], [nowPage], []), null);
+});
