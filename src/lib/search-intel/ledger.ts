@@ -15,7 +15,8 @@ export type Ledger = {
   waiting: { contentQueued: number; videosApprovedUnpublished: number };
   /** only where GravyBlock can read first-party visit records (gravyblock.com today) */
   human: { referralVisitors: number | null; scans: number | null; signups: number | null; payingCustomers: number | null };
-  published: { videos: number; articles: number; indexNowUrls: number };
+  /** videos = uploads in the window; publicVideos = videos YouTube currently reports as public (unlisted uploads are not publications to an audience) */
+  published: { videos: number; publicVideos: number; articles: number; indexNowUrls: number };
   directorySubmissions: number;
   backlinksVerified: number;
   videoViews: number | null;
@@ -69,6 +70,7 @@ export async function loadLedger(businessId: string, days = 30, now = new Date()
       payingCustomers: await one(sql`select count(*)::int n from businesses where account_type = 'customer' and subscription_status = 'active'`),
     };
   }
+  const publicVideos = await one(sql`select coalesce((select count(*)::int from jsonb_array_elements(j.payload->'live') x where x->>'kind' = 'youtube video'), 0) n from jobs j where j.business_id = ${businessId}::uuid and j.type = 'placement_check' order by j.created_at desc limit 1`);
   const end = endDayFor(now.toISOString().slice(0, 10));
   const win = async (from: string, to: string) => rowsOf<{ c: number | null; i: number | null; n: number }>(await db.execute(sql`select sum(clicks)::int c, sum(impressions)::int i, count(*)::int n from search_daily where business_id = ${businessId}::uuid and day >= ${from} and day <= ${to}`))[0];
   const cur = await win(addDays(end, -27), end);
@@ -79,7 +81,7 @@ export async function loadLedger(businessId: string, days = 30, now = new Date()
     created: { videos, contentDrafts },
     waiting: { contentQueued, videosApprovedUnpublished: approvedUnpublished },
     human,
-    published: { videos: publishedVideos, articles, indexNowUrls },
+    published: { videos: publishedVideos, publicVideos, articles, indexNowUrls },
     directorySubmissions, backlinksVerified,
     videoViews: views,
     referralVisitors: null, // no site analytics is readable by GravyBlock yet
@@ -97,7 +99,7 @@ export function ledgerLines(l: Ledger): string[] {
     `- Opportunities discovered (${l.days} days): ${l.discovered.searchOpportunities} search, ${l.discovered.linkProspects} qualified link prospects; ${l.discovered.directoriesAwaitingAuthorization} directories waiting for authorization.`,
     `- Marketing created, not necessarily published: ${l.created.videos} videos, ${l.created.contentDrafts} content drafts.`,
     `- Waiting, not published: ${l.waiting.contentQueued} content items queued, ${l.waiting.videosApprovedUnpublished} approved videos.`,
-    `- Actually published: ${l.published.videos} videos, ${l.published.articles} articles${l.published.indexNowUrls ? `; ${l.published.indexNowUrls} URL notices accepted by IndexNow (Bing and others; a notice is not indexing or a visit)` : ""}.`,
+    `- Actually published: ${l.published.publicVideos} public videos (${l.published.videos} uploads in the window, unlisted ones not counted as published), ${l.published.articles} articles${l.published.indexNowUrls ? `; ${l.published.indexNowUrls} URL notices accepted by IndexNow (Bing and others; a notice is not indexing or a visit)` : ""}.`,
     `- Directory submissions completed: ${l.directorySubmissions}. Backlinks independently verified: ${l.backlinksVerified}.`,
     `- People from other sites: ${num(l.human.referralVisitors)}. Human scans: ${num(l.human.scans)}. Sign-ups: ${num(l.human.signups)}. Paying customers: ${num(l.human.payingCustomers)}. Video views reported by YouTube (all time, latest reading): ${num(l.videoViews)}.`,
     `- Google, latest 28 days vs the 28 before: clicks ${num(l.search.clicks)} (${num(l.search.clicksPrev)}), impressions ${num(l.search.impressions)} (${num(l.search.impressionsPrev)}).`,

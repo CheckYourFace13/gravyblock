@@ -243,7 +243,7 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
     L.push(a.handoffs.length ? `- Handed to this site's developer through GrokBot: ${a.handoffs.map((h) => `${h.ref} (${h.sentAt})`).join(", ")}.` : "- Handed to this site's developer through GrokBot this week: nothing new.");
   }
   const pl = deep?.placements;
-  if (pl?.live.length) L.push(`- Verified external placements (publicly reachable on ${pl.checkedAt.slice(0, 10)}): ${pl.live.slice(0, 6).map((x) => `${x.kind} ${x.url}`).join("; ")}${pl.live.length > 6 ? `; and ${pl.live.length - 6} more` : ""}.`);
+  if (pl?.live.length) L.push(`- Verified external placements (public on ${pl.checkedAt.slice(0, 10)}${pl.unlisted ? `; ${pl.unlisted} unlisted or private uploads not counted` : ""}): ${pl.live.slice(0, 6).map((x) => `${x.kind} ${x.url}`).join("; ")}${pl.live.length > 6 ? `; and ${pl.live.length - 6} more` : ""}.`);
   else L.push("- Verified external placements: none on record.");
   const blockers = [
     ...(d.googleConnected ? [] : ["Search Console is not connected: Google data is unavailable (not zero)"]),

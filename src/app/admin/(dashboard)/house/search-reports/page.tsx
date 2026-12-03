@@ -56,7 +56,7 @@ export default async function SearchReportsIndex() {
                 <td className="py-2 font-medium">{h.name}</td>
                 <td>{l ? l.discovered.searchOpportunities + l.discovered.linkProspects : "n/a"}</td>
                 <td>{l ? `${l.created.videos} videos, ${l.created.contentDrafts} drafts` : "n/a"}</td>
-                <td>{l ? `${l.published.videos} videos, ${l.published.articles} articles${l.published.indexNowUrls ? `, ${l.published.indexNowUrls} IndexNow URLs` : ""}` : "n/a"}</td>
+                <td>{l ? `${l.published.publicVideos} public videos, ${l.published.articles} articles${l.published.indexNowUrls ? `, ${l.published.indexNowUrls} IndexNow URLs` : ""}` : "n/a"}</td>
                 <td>{l?.directorySubmissions ?? "n/a"}</td>
                 <td>{l?.backlinksVerified ?? "n/a"}</td>
                 <td>not measured</td>

@@ -26,7 +26,7 @@ test("every pilot platform exists, states its rules with a date, and the submiss
 });
 
 test("the record of work shows unmeasured traffic and sign-ups as not measured, not zero", () => {
-  const l: Ledger = { days: 30, discovered: { searchOpportunities: 3, linkProspects: 1, directoriesAwaitingAuthorization: 7 }, created: { videos: 0, contentDrafts: 4 }, waiting: { contentQueued: 4, videosApprovedUnpublished: 6 }, human: { referralVisitors: null, scans: null, signups: null, payingCustomers: null }, published: { videos: 0, articles: 0, indexNowUrls: 0 }, directorySubmissions: 0, backlinksVerified: 0, videoViews: null, referralVisitors: null, signups: null, search: { clicks: 0, clicksPrev: 2, impressions: 826, impressionsPrev: 525 }, failedOrBlocked: { failedVideos: 2, contentNeverPublished: 4, videosAwaitingApproval: 0 }, publishingSwitchOn: false };
+  const l: Ledger = { days: 30, discovered: { searchOpportunities: 3, linkProspects: 1, directoriesAwaitingAuthorization: 7 }, created: { videos: 0, contentDrafts: 4 }, waiting: { contentQueued: 4, videosApprovedUnpublished: 6 }, human: { referralVisitors: null, scans: null, signups: null, payingCustomers: null }, published: { videos: 0, publicVideos: 0, articles: 0, indexNowUrls: 0 }, directorySubmissions: 0, backlinksVerified: 0, videoViews: null, referralVisitors: null, signups: null, search: { clicks: 0, clicksPrev: 2, impressions: 826, impressionsPrev: 525 }, failedOrBlocked: { failedVideos: 2, contentNeverPublished: 4, videosAwaitingApproval: 0 }, publishingSwitchOn: false };
   const t = ledgerLines(l).join("\n");
   assert.match(t, /People from other sites: not measured/);
   assert.match(t, /Backlinks independently verified: 0/);

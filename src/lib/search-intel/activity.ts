@@ -1,14 +1,34 @@
 /**
  * What GravyBlock actually DID for a site, what is verifiably live elsewhere, and what is blocking. Only completed actions and independently verified
  * placements are counted: a queued, failed, drafted or unapproved item is never reported as published. Everything here reads stored records, plus one public
- * check per published video (YouTube's oEmbed endpoint answers only for videos that are publicly reachable).
+ * visibility check per published video through the channel's existing authorization.
  */
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { safeFetchText } from "@/lib/net/safe-fetch";
+import { youtubeTokensForCall } from "@/lib/marketing-studio/publishing/oauth-youtube";
+import { fetchYoutubeLiveMetadata } from "@/lib/marketing-studio/publishing/youtube-api";
+import { INTERNAL_SCOPE } from "@/lib/marketing-studio/scope";
 
 export type Placement = { kind: "youtube video" | "referring link"; url: string; title: string; verifiedAt: string };
-export type PlacementStore = { checkedAt: string; live: Placement[]; notReachable: number; flags: string[]; awaitingApproval: number; blocked: Array<{ reason: string; count: number }> };
+export type PlacementStore = { checkedAt: string; live: Placement[]; unlisted: number; visibilityUnknown: number; notReachable: number; flags: string[]; awaitingApproval: number; blocked: Array<{ reason: string; count: number }> };
+
+/**
+ * Visibility straight from YouTube through the channel's existing authorization (read only). Only a PUBLIC video is a placement: an unlisted or private one
+ * answers the public embed check too, so that check alone must never be used to call a video published to the public.
+ */
+async function youtubeVisibility(connectionId: string | null, videoId: string | null): Promise<{ privacy: string | null; title: string | null }> {
+  const db = getDb();
+  if (!db || !connectionId || !videoId) return { privacy: null, title: null };
+  try {
+    const [c] = rowsOf<{ id: string; product_id: string }>(await db.execute(sql`select id, product_id from ms_connections where id = ${connectionId}::uuid`));
+    if (!c) return { privacy: null, title: null };
+    const t = await youtubeTokensForCall(INTERNAL_SCOPE, "growth-verify", c.product_id, c.id, { fetch });
+    const m = await fetchYoutubeLiveMetadata({ videoId, accessToken: t.accessToken }, { fetch });
+    return m.exists ? { privacy: m.privacy, title: m.title } : { privacy: m.reason?.includes("does not list") ? "missing" : null, title: null };
+  } catch {
+    return { privacy: null, title: null };
+  }
+}
 
 const rowsOf = <T>(r: unknown) => r as unknown as T[];
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -40,18 +60,19 @@ export async function checkPlacements(businessId: string, now = new Date()): Pro
   if (prev && now.getTime() - Date.parse(prev.checkedAt) < 20 * 3_600_000) return prev;
   const [b] = rowsOf<{ name: string }>(await db.execute(sql`select name from businesses where id = ${businessId}::uuid`));
   if (!b) return null;
-  const pubs = rowsOf<{ status: string; external_url: string | null; title: string; failure_reason: string | null }>(await db.execute(sql`
-    select p.status, p.external_url, p.title, p.failure_reason from ms_publications p join ms_products pr on pr.id = p.product_id
+  const pubs = rowsOf<{ status: string; external_url: string | null; title: string; failure_reason: string | null; connection_id: string | null; external_post_id: string | null }>(await db.execute(sql`
+    select p.status, p.external_url, p.title, p.failure_reason, p.connection_id, p.external_post_id from ms_publications p join ms_products pr on pr.id = p.product_id
     where regexp_replace(lower(pr.name), '[^a-z0-9]', '', 'g') = ${key(b.name)} and p.platform = 'youtube' and p.mode = 'direct' order by p.created_at desc limit 40`).catch(() => [] as unknown));
   const live: Placement[] = [];
   let notReachable = 0;
+  let unlisted = 0;
+  let visibilityUnknown = 0;
   for (const p of pubs.filter((x) => x.status === "published" && x.external_url)) {
-    const r = await safeFetchText(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(p.external_url!)}`, { timeoutMs: 8000, maxBytes: 20_000, accept: "application/json" });
-    if (r.ok && r.status === 200) {
-      let title = p.title;
-      try { title = (JSON.parse(r.body) as { title?: string }).title ?? p.title; } catch { /* keep the stored title */ }
-      live.push({ kind: "youtube video", url: p.external_url!, title, verifiedAt: now.toISOString() });
-    } else notReachable++;
+    const v = await youtubeVisibility(p.connection_id, p.external_post_id);
+    if (v.privacy === "public") live.push({ kind: "youtube video", url: p.external_url!, title: v.title ?? p.title, verifiedAt: now.toISOString() });
+    else if (v.privacy === "unlisted" || v.privacy === "private") unlisted++;
+    else if (v.privacy === "missing") notReachable++;
+    else visibilityUnknown++;
   }
   // for a directory listing the proof is the listing page itself (target_url); for other kinds it is the page the link was found on
   const links = rowsOf<{ source_name: string; evidence_url: string | null }>(await db.execute(sql`select source_name, case when opportunity_kind = 'directory' then target_url else evidence_url end evidence_url from backlink_opportunities where business_id = ${businessId}::uuid and status = 'acquired' limit 20`)).filter((l) => l.evidence_url);
@@ -59,7 +80,7 @@ export async function checkPlacements(businessId: string, now = new Date()): Pro
   const blocked = new Map<string, number>();
   for (const p of pubs.filter((x) => x.status === "failed" && x.failure_reason)) blocked.set(p.failure_reason!.slice(0, 120), (blocked.get(p.failure_reason!.slice(0, 120)) ?? 0) + 1);
   const store: PlacementStore = {
-    checkedAt: now.toISOString(), live, notReachable,
+    checkedAt: now.toISOString(), live, unlisted, visibilityUnknown, notReachable,
     flags: placementFlags(live.filter((p) => p.kind === "youtube video")),
     awaitingApproval: pubs.filter((x) => x.status === "approval_required").length,
     blocked: [...blocked.entries()].map(([reason, count]) => ({ reason, count })),

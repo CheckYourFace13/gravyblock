@@ -32,7 +32,7 @@ export async function sendfablePrioritySection(): Promise<string> {
   if (d?.deep?.indexCoverage) L.push(`  Google index: ${d.deep.indexCoverage.indexed} of ${d.deep.indexCoverage.inspected} inspected sitemap pages indexed.`);
   L.push(`  Sign-ups: not measured continuously (GravyBlock cannot read them yet). Last known: ${SIGNUP_SNAPSHOT}.`);
   const p = d?.deep?.placements;
-  if (p) L.push(`  Verified external placements: ${p.live.length} publicly reachable (${p.live.filter((x) => x.kind === "youtube video").length} videos). ${p.flags.join("; ")}${p.blocked.length ? `; blocked and never published: ${p.blocked.map((b) => `${b.count} (${b.reason})`).join("; ")}` : ""}`);
+  if (p) L.push(`  Verified external placements: ${p.live.length} public (${p.live.filter((x) => x.kind === "youtube video").length} videos); ${p.unlisted ?? 0} uploaded videos are unlisted or private and are not counted. ${p.flags.join("; ")}${p.blocked.length ? `; blocked and never published: ${p.blocked.map((b) => `${b.count} (${b.reason})`).join("; ")}` : ""}`);
   const pipe = await loadPipeline(house.id);
   const waiting = pipe.filter((r) => r.stage === "needs_authorization");
   const live = pipe.filter((r) => r.stage === "acquired");
@@ -51,11 +51,11 @@ export async function sendfablePrioritySection(): Promise<string> {
 /** One line per house account: only completed, verified work; zeros shown as zeros. */
 export async function portfolioLedgerSection(): Promise<string> {
   const L = ["WHAT GRAVYBLOCK ACTUALLY DID, LAST 30 DAYS (published and verified only; referral visitors and sign-ups are not measured for any house site yet)"];
-  L.push("  site | search ops found | videos published | articles published | directory submissions | backlinks verified | Google clicks 28d (before)");
+  L.push("  site | search ops found | public videos | articles published | IndexNow URLs | directory submissions | backlinks verified | Google clicks 28d (before)");
   for (const h of await listHouseAccounts()) {
     const l = await loadLedger(h.id).catch(() => null);
     if (!l) continue;
-    L.push(`  ${h.name} | ${l.discovered.searchOpportunities} | ${l.published.videos} | ${l.published.articles} | ${l.directorySubmissions} | ${l.backlinksVerified} | ${l.search.clicks ?? "unavailable"} (${l.search.clicksPrev ?? "unavailable"})`);
+    L.push(`  ${h.name} | ${l.discovered.searchOpportunities} | ${l.published.publicVideos} | ${l.published.articles} | ${l.published.indexNowUrls} | ${l.directorySubmissions} | ${l.backlinksVerified} | ${l.search.clicks ?? "unavailable"} (${l.search.clicksPrev ?? "unavailable"})`);
   }
   return L.join("\n");
 }
