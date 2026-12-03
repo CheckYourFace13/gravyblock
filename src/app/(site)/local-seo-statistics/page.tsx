@@ -127,7 +127,7 @@ export default function LocalSeoStatisticsPage() {
         <section className="mt-12 rounded-2xl border border-red-200 bg-red-50/60 p-8 text-center">
           <h2 className="text-2xl font-semibold text-zinc-900">See your own local SEO score</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-600">
-            A free scan of your own listing, website, reviews and AI search presence. About a minute, no credit card.
+            A free scan of your own listing, website, reviews and AI search presence. Usually under a minute, no credit card.
           </p>
           <Link href="/scan" className="mt-5 inline-block rounded-full bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500">
             Get my free score →

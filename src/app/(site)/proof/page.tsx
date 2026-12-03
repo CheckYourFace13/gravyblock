@@ -236,7 +236,7 @@ export default async function ProofPage() {
       <div className="mt-12 rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
         <p className="font-semibold text-zinc-900">Want the same thing running for your business?</p>
         <p className="mt-1 text-sm text-zinc-600">
-          Start with the free scan: your visibility score and what GravyBlock would do about each finding. About a minute, no
+          Start with the free scan: your visibility score and what GravyBlock would do about each finding. Usually under a minute, no
           credit card.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">

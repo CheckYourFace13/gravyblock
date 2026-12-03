@@ -125,7 +125,7 @@ export default async function BlogPostPage({ params }: Props) {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-800">Try it free</p>
           <h2 className="mt-2 text-xl font-semibold text-zinc-900">See how your business ranks right now</h2>
           <p className="mt-2 text-sm text-zinc-600 max-w-md mx-auto">
-            Free visibility scan, usually about a minute. Get your GBP score, top issues, and a prioritized fix list.
+            Free visibility scan, usually under a minute. Get your GBP score, top issues, and a prioritized fix list.
           </p>
           <Link
             href="/scan"

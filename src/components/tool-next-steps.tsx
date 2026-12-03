@@ -33,7 +33,7 @@ const READS: Record<ToolSlug, { href: string; label: string }[]> = {
 export function ToolNextSteps({
   current,
   scanCta = true,
-  scanBody = "Run the free scan to see your visibility score, how you compare with nearby competitors, and what GravyBlock would do about each finding. About a minute, no credit card.",
+  scanBody = "Run the free scan to see your visibility score, how you compare with nearby competitors, and what GravyBlock would do about each finding. Usually under a minute, no credit card.",
 }: {
   current: ToolSlug;
   /** Pages that already end with their own scan call to action pass false and only get the related links. */

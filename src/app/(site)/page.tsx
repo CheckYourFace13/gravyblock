@@ -24,7 +24,7 @@ const steps = [
   {
     n: "1",
     title: "Run your free scan",
-    desc: "Search your business name and city. We pull your Google listing, score it across 6 ranking factors, and show exactly what's holding you back. Usually about a minute.",
+    desc: "Search your business name and city. We pull your Google listing, score it across 6 ranking factors, and show exactly what's holding you back. Usually under a minute.",
   },
   {
     n: "2",
@@ -175,7 +175,7 @@ export default function HomePage() {
           <div className="grid gap-4 sm:grid-cols-3">
             {[
               { href: "/examples/sample-local-growth-report", icon: "📄", title: "A real sample report", desc: "The exact visibility score, prioritized fix list, and competitor breakdown you get — no email required." },
-              { href: "/scan", icon: "🔍", title: "Your own free scan", desc: "Score your business across 6 ranking factors, usually in about a minute. No account, no credit card." },
+              { href: "/scan", icon: "🔍", title: "Your own free scan", desc: "Score your business across 6 ranking factors, usually in under a minute. No account, no credit card." },
               { href: "/proof", icon: "✅", title: "Verified work", desc: "Work GravyBlock has completed and confirmed live on GravyBlock's own internal test sites (not paying customers). Only verified work is shown." },
             ].map((c) => (
               <Link
@@ -277,7 +277,7 @@ export default function HomePage() {
             See where you stand on Google.
           </h2>
           <p className="text-zinc-400">
-            Find out your visibility score and what's holding you back. Free, usually in about a minute. Then let GravyBlock help you improve.
+            Find out your visibility score and what's holding you back. Free, usually in under a minute. Then let GravyBlock help you improve.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link href="/scan" className="rounded-full bg-white px-7 py-3 text-sm font-bold text-zinc-900 hover:bg-zinc-100">

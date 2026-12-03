@@ -75,7 +75,7 @@ export default function BlogPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-800">Try it free</p>
         <h2 className="mt-2 text-2xl font-semibold text-zinc-900">See how your business ranks</h2>
         <p className="mt-2 text-sm text-zinc-600 max-w-md mx-auto">
-          Free visibility scan. Usually about a minute. Get your score, top issues, and a prioritized fix list.
+          Free visibility scan. Usually under a minute. Get your score, top issues, and a prioritized fix list.
         </p>
         <Link
           href="/scan"

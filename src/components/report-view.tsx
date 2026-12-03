@@ -310,7 +310,7 @@ function SampleBanner() {
     <section className="rounded-3xl border-2 border-red-200 bg-gradient-to-br from-red-50 via-white to-white p-6 text-center shadow-sm sm:p-8">
       <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">See this for your own business</h2>
       <p className="mx-auto mt-2 max-w-xl text-base text-zinc-700">
-        The free scan builds the same report for your business in about a minute. No credit card, and no email needed to read it.
+        The free scan builds the same report for your business usually in under a minute. No credit card, and no email needed to read it.
       </p>
       <Link href="/scan" className="mt-5 inline-block rounded-full bg-red-600 px-8 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500">
         Run my free scan →

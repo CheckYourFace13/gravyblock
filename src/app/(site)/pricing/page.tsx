@@ -216,7 +216,7 @@ export default function PricingPage() {
       <section className="border-t border-zinc-200 bg-zinc-900 px-4 py-14 text-center sm:px-6">
         <div className="mx-auto max-w-xl space-y-4">
           <h2 className="text-2xl font-bold text-white">See what GravyBlock would do for your business</h2>
-          <p className="text-sm text-zinc-400">A free scan takes about a minute. No credit card.</p>
+          <p className="text-sm text-zinc-400">A free scan usually takes under a minute. No credit card.</p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link href="/scan" className="rounded-full bg-red-600 px-8 py-3.5 text-base font-bold text-white hover:bg-red-500">
               Scan my business free →

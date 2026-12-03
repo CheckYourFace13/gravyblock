@@ -63,7 +63,7 @@ export default function AiVisibilityTestPage() {
         >
           Test my AI visibility, free
         </Link>
-        <p className="mt-3 text-sm text-zinc-500">Usually about a minute. No account or email required.</p>
+        <p className="mt-3 text-sm text-zinc-500">Usually under a minute. No account or email required.</p>
       </div>
 
       <section className="mt-14">

@@ -36,7 +36,7 @@ export default function NapCheckerPage() {
           drift.
         </p>
       </section>
-      <ToolNextSteps current="nap-consistency-checker" scanBody="NAP is one of many signals. The free scan checks your Google profile, reviews, website and AI search together and shows what GravyBlock would do about each finding. About a minute, no credit card." />
+      <ToolNextSteps current="nap-consistency-checker" scanBody="NAP is one of many signals. The free scan checks your Google profile, reviews, website and AI search together and shows what GravyBlock would do about each finding. Usually under a minute, no credit card." />
     </div>
   );
 }

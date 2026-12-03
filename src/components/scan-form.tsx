@@ -428,7 +428,7 @@ export function ScanForm({
 
       {pending ? (
         <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-700" role="status" aria-live="polite">
-          <p className="font-semibold text-zinc-900">GravyBlock is analyzing your business. This takes about a minute.</p>
+          <p className="font-semibold text-zinc-900">GravyBlock is analyzing your business. This usually takes under a minute.</p>
           <ul className="mt-2 space-y-1 text-zinc-600">
             <li>Checking your Google presence</li>
             <li>Reading your website</li>

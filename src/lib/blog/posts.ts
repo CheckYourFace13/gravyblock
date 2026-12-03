@@ -692,7 +692,7 @@ GravyBlock is a single-price option that automatically decides and does a define
 
 **Bottom line:** If you have an in-house marketing person or work with an agency, BrightLocal gives you the best reporting. If you're a small business owner who wants a single-price option that decides and does that work automatically, GravyBlock may fit. Results are not guaranteed.
 
-[Start your free GravyBlock scan and see your visibility score, usually in about a minute →](/scan)`,
+[Start your free GravyBlock scan and see your visibility score, usually in under a minute →](/scan)`,
   },
   {
     slug: "google-business-profile-posts",

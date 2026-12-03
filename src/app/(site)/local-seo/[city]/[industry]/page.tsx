@@ -180,7 +180,7 @@ export default async function LocalSeoPage({ params }: Props) {
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
             Find your business on Google, get a visibility score, and see what GravyBlock would do about each finding.
-            About a minute, no credit card.
+            Usually under a minute, no credit card.
           </p>
           <Link
             href={scanHref}

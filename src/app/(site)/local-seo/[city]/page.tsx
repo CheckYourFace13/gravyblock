@@ -149,7 +149,7 @@ export default async function CityHubPage({ params }: Props) {
         <div className="rounded-2xl border border-red-200 bg-red-50/60 p-8 text-center">
           <h2 className="text-2xl font-semibold text-zinc-900">See where your {city.name} business stands</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-600">
-            Your free scan shows your visibility score and what GravyBlock would do about each finding. About a minute,
+            Your free scan shows your visibility score and what GravyBlock would do about each finding. Usually under a minute,
             no credit card.
           </p>
           <Link

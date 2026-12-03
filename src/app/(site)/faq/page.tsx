@@ -26,7 +26,7 @@ const faqs = [
       },
       {
         q: "How does the free scan work?",
-        a: "Enter your business name and location and we'll generate a visibility score, usually in about a minute (slower websites can take longer). You'll see how your Google listing, reviews, website and estimated map visibility compare with nearby competitors, and what GravyBlock would do about it. The free scan does not run the AI search check; that starts after you sign up. No credit card required.",
+        a: "Enter your business name and location and we'll generate a visibility score, usually in under a minute (slower websites can take longer). You'll see how your Google listing, reviews, website and estimated map visibility compare with nearby competitors, and what GravyBlock would do about it. The free scan does not run the AI search check; that starts after you sign up. No credit card required.",
       },
       {
         q: "Do I need to install anything?",
@@ -183,7 +183,7 @@ export default function FaqPage() {
       <section className="border-t border-zinc-200 bg-zinc-900 px-4 py-14 sm:px-6 text-center">
         <div className="mx-auto max-w-xl space-y-4">
           <h2 className="text-2xl font-bold text-white">Ready to let it run itself?</h2>
-          <p className="text-zinc-400 text-sm">Free visibility score, usually in about a minute. No email or credit card required.</p>
+          <p className="text-zinc-400 text-sm">Free visibility score, usually in under a minute. No email or credit card required.</p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link href="/scan" className="rounded-full bg-white px-7 py-3 text-sm font-bold text-zinc-900 hover:bg-zinc-100">
               Get my free score

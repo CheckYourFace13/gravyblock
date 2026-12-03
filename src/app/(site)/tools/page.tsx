@@ -61,7 +61,7 @@ const tools = [
   {
     href: "/scan",
     title: "Full Local SEO Scan",
-    description: "Get a complete local visibility score covering GBP, website trust, review signals, citations, and AI search presence. Usually runs in about a minute.",
+    description: "Get a complete local visibility score covering GBP, website trust, review signals, citations, and AI search presence. Usually runs in under a minute.",
     cta: "Run a free scan",
     tag: "Free",
   },
