@@ -10,6 +10,7 @@ import { buildPrompt, candidateImprovements, deriveImprovements } from "./prompt
 import { growthOpportunities } from "./growth";
 import { linkHouseSearchConsole } from "./gsc-link";
 import { collectEmailItems, detectImplemented, loadQueue, markEmailed, supersedeLegacy, measureOutcomes, syncRecommendations, unresolvedImprovements, verifyCompleted, siteInventory, type EmailItem } from "./recommendations";
+import { notifyIndexNow } from "@/lib/distribution/indexnow-sites";
 import { inspectBatch } from "./index-coverage";
 import { syncPipeline, verifyPlacements } from "./placements-pipeline";
 import { BUCKET_LABEL, type EmailBucket } from "./recommendation-model";
@@ -64,6 +65,8 @@ export async function runDailySearchIntel(businessId: string, now = new Date()):
   // a batch of the site's pages is checked in Google's index each day, so unindexed valuable pages are found without slowing the weekly report
   await siteInventory(businessId).then((inv) => inspectBatch(businessId, inv.urls, 40, now)).catch(() => null);
   await trackPlacements(businessId, now).catch(() => null);
+  // new or changed pages are announced to Bing and other IndexNow engines for house sites that publish their own key
+  await notifyIndexNow(businessId, now).catch((e) => console.error("[indexnow] failed", { businessId, error: e instanceof Error ? e.message : String(e) }));
   const intel = await gatherSearchIntel(businessId, now, { competitors: false });
   if (!intel) return { ok: false, reason: "not_eligible_or_missing" };
   await detectImplemented(businessId, now).catch(() => null);

@@ -5,7 +5,6 @@ import {
   businesses,
   citationMonitors,
   competitorSnapshots,
-  contentQueue,
   contentStrategies,
   contentOpportunities,
   assertMemoryFallbackAllowed,
@@ -15,8 +14,6 @@ import {
   leads,
   operatorTasks,
   placeProfiles,
-  publishingJobs,
-  publishingTargets,
   rankingChecks,
   recommendations,
   reports,
@@ -529,66 +526,15 @@ export async function recordScanRun(input: {
       automationMode: "assisted",
     });
 
-    const [strategy] = await tx
-      .insert(contentStrategies)
-      .values({
-        businessId,
-        strategyWindowDays: 30,
-        audience: "Local-intent and comparison shoppers",
-        notes: "Auto-seeded from scan results. Move to full generation pipeline via scheduled jobs.",
-      })
-      .returning({ id: contentStrategies.id });
+    await tx.insert(contentStrategies).values({
+      businessId,
+      strategyWindowDays: 30,
+      audience: "Local-intent and comparison shoppers",
+      notes: "Auto-seeded from scan results. Move to full generation pipeline via scheduled jobs.",
+    });
 
-    await tx.insert(contentQueue).values([
-      {
-        businessId,
-        strategyId: strategy.id,
-        kind: "article",
-        title: `${input.profile.name}: local trust + conversion page refresh`,
-        targetKeyword: `${input.profile.name} local trusted`,
-        targetUrl: input.profile.website ?? null,
-        variant: "primary_market",
-        status: "queued",
-      },
-      {
-        businessId,
-        strategyId: strategy.id,
-        kind: "location_page",
-        title: `${input.profile.name} service-area landing page`,
-        targetKeyword: `${input.query} ${input.locationHint}`,
-        targetUrl: input.profile.website ?? null,
-        variant: "geo_variant",
-        status: "queued",
-      },
-    ]);
-
-    const [manualTarget] = await tx
-      .insert(publishingTargets)
-      .values({
-        businessId,
-        label: "Primary website publisher",
-        adapter: "manual",
-        config: { note: "Replace with CMS adapter credentials for autopublish." },
-        active: "true",
-      })
-      .returning({ id: publishingTargets.id });
-
-    const queuedContent = await tx
-      .select({ id: contentQueue.id })
-      .from(contentQueue)
-      .where(eq(contentQueue.businessId, businessId))
-      .orderBy(desc(contentQueue.createdAt))
-      .limit(2);
-    if (queuedContent.length) {
-      await tx.insert(publishingJobs).values(
-        queuedContent.map((q) => ({
-          queueId: q.id,
-          targetId: manualTarget.id,
-          status: "pending",
-          responseLog: "Awaiting approval/autopublish mode.",
-        })),
-      );
-    }
+    // No placeholder content, publisher or publishing job is created for a scan. Every scan used to queue two templated titles to a "manual" publisher that
+    // did not exist, so hundreds of items sat "queued" forever. Content is queued only by the generation pipeline, for accounts that can actually publish it.
 
     // Intentionally no seeded backlinkOpportunities or aiVisibilityChecks rows here.
     // Both used to be pre-filled with fabricated placeholder data (fake source
