@@ -11,6 +11,7 @@ import { growthOpportunities } from "./growth";
 import { linkHouseSearchConsole } from "./gsc-link";
 import { collectEmailItems, detectImplemented, loadQueue, markEmailed, supersedeLegacy, measureOutcomes, syncRecommendations, unresolvedImprovements, verifyCompleted, siteInventory, type EmailItem } from "./recommendations";
 import { inspectBatch } from "./index-coverage";
+import { syncPipeline, verifyPlacements } from "./placements-pipeline";
 import { BUCKET_LABEL, type EmailBucket } from "./recommendation-model";
 import { enqueueGrokbot, grokbotSummary } from "./grokbot";
 import type { Improvement, SiteIntel } from "./types";
@@ -42,6 +43,16 @@ export async function generateSearchIntelForSite(businessId: string, now = new D
   return { ok: true, weekEnding: intel.weekEnding, improvements: improvements.length, sync };
 }
 
+/** Keeps the site's listing records current and verifies, read only, any listing that has appeared. */
+export async function trackPlacements(businessId: string, now = new Date()): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const [b] = rowsOf<{ name: string; account_type: string }>(await db.execute(sql`select name, account_type from businesses where id = ${businessId}::uuid`));
+  if (b?.account_type !== "house") return; // customer sites are not enrolled in listing research until that is proven on the house sites
+  await syncPipeline(businessId, b.name);
+  await verifyPlacements(businessId, b.name, now);
+}
+
 /**
  * The daily change check (no email): refresh Search Console history, re-derive findings from the latest data, update persistent recommendations (new ones are recorded
  * silently), re-check completed work on the live pages, and measure outcomes that have matured. Reports are still generated and emailed once a week.
@@ -52,6 +63,7 @@ export async function runDailySearchIntel(businessId: string, now = new Date()):
   if (link?.status === "linked") console.info("[search-intel] search console linked", link.detail);
   // a batch of the site's pages is checked in Google's index each day, so unindexed valuable pages are found without slowing the weekly report
   await siteInventory(businessId).then((inv) => inspectBatch(businessId, inv.urls, 40, now)).catch(() => null);
+  await trackPlacements(businessId, now).catch(() => null);
   const intel = await gatherSearchIntel(businessId, now, { competitors: false });
   if (!intel) return { ok: false, reason: "not_eligible_or_missing" };
   await detectImplemented(businessId, now).catch(() => null);

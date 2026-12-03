@@ -1,6 +1,6 @@
 import { gatherPortfolioReport, renderPortfolioReport } from "@/lib/reporting/portfolio-report";
 import { buildSearchSection, generateMissingSearchIntel, markEmailed } from "@/lib/search-intel";
-import { sendfablePrioritySection } from "@/lib/search-intel/priority-section";
+import { portfolioLedgerSection, sendfablePrioritySection } from "@/lib/search-intel/priority-section";
 import type { EmailItem } from "@/lib/search-intel/recommendations";
 import { senderHealthSection } from "@/lib/email/sender-health";
 
@@ -15,7 +15,8 @@ export async function buildWeeklyHouseReport(): Promise<{ subject: string; html:
   const search = await buildSearchSection().catch((err) => ({ text: `WEEKLY SEARCH AND COMPETITOR INTELLIGENCE: unavailable (${err instanceof Error ? err.message : "error"})`, html: "", included: [] as EmailItem[] }));
   const health = await senderHealthSection().catch((err) => `SENDER HEALTH: unavailable (${err instanceof Error ? err.message : "error"})`);
   const priority = await sendfablePrioritySection().catch((err) => `HIGH PRIORITY: SENDFABLE ACQUISITION: unavailable (${err instanceof Error ? err.message : "error"})`);
-  const text = `${priority ? `${priority}\n\n` : ""}${search.text}\n\n${health}\n\n${renderPortfolioReport(await gatherPortfolioReport(7))}`;
+  const did = await portfolioLedgerSection().catch((err) => `WHAT GRAVYBLOCK ACTUALLY DID: unavailable (${err instanceof Error ? err.message : "error"})`);
+  const text = `${priority ? `${priority}\n\n` : ""}${did}\n\n${search.text}\n\n${health}\n\n${renderPortfolioReport(await gatherPortfolioReport(7))}`;
   const day = new Date().toISOString().slice(0, 10);
   return {
     subject: `GravyBlock House Accounts: weekly growth report ${day}`,

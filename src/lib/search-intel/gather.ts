@@ -16,6 +16,8 @@ import { changesSince, compareWindows, dataStatus, endDayFor, joinWindows, lowCt
 import { featureGaps, matchCompetitorUrls, newPagesSince, pageFeatures, queryTokens, type PageFeatures } from "./competitors";
 import { brandSplit, brandTokens, cannibalization, clusterQueries, competitorRelevance, emergingQueries, sectionOf, sectionStats, toSplit, tokensOf, trend90, uncaptured, type Split } from "./deep";
 import { checkPlacements, loadActivity } from "./activity";
+import { loadLedger } from "./ledger";
+import { loadPipeline } from "./placements-pipeline";
 import { loadCoverage, summarizeCoverage } from "./index-coverage";
 import { derivedProfile, profileFor } from "./profiles";
 import { getBusinessTruth } from "@/lib/truth";
@@ -567,6 +569,8 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
     }).catch(() => null),
     placements: await checkPlacements(businessId, now).catch(() => null),
     activity: await loadActivity(businessId, now).catch(() => undefined),
+    ledger: await loadLedger(businessId, 30, now).catch(() => null),
+    pipeline: await loadPipeline(businessId).catch(() => []),
     stage: stageInfo,
     launch: launching && profile && demand.uncaptured.length
       ? buildLaunchPlan({

@@ -2,6 +2,8 @@ import type { BandRow, Compare, DataStatus, LowCtr, Move, Seasonal } from "./ana
 import type { FeatureGap, PageFeatures } from "./competitors";
 import type { Activity, PlacementStore } from "./activity";
 import type { CoverageSummary } from "./index-coverage";
+import type { Ledger } from "./ledger";
+import type { PlacementRow } from "./placements-pipeline";
 import type { LaunchPlan, SearchStage } from "./research";
 import type { Cluster, DemandStrength, ImprMove, QP, SeasonalQuery, SectionStat, Split } from "./deep";
 import type { Totals, QueryRow } from "./analysis";
@@ -149,6 +151,10 @@ export type DeepIntel = {
   indexCoverage?: CoverageSummary | null;
   /** published items independently verified as publicly reachable, and what is blocked */
   placements?: PlacementStore | null;
+  /** the 30-day record of what was actually done and verified */
+  ledger?: Ledger | null;
+  /** directory and listing records for this site, by stage */
+  pipeline?: PlacementRow[];
   /** completed automated work over the last seven days */
   activity?: Activity;
   /** launch-stage plan (absent once the site is established in Search Console) */

@@ -53,7 +53,8 @@ export async function checkPlacements(businessId: string, now = new Date()): Pro
       live.push({ kind: "youtube video", url: p.external_url!, title, verifiedAt: now.toISOString() });
     } else notReachable++;
   }
-  const links = rowsOf<{ source_name: string; evidence_url: string | null }>(await db.execute(sql`select source_name, evidence_url from backlink_opportunities where business_id = ${businessId}::uuid and status = 'acquired' and evidence_url is not null limit 20`));
+  // for a directory listing the proof is the listing page itself (target_url); for other kinds it is the page the link was found on
+  const links = rowsOf<{ source_name: string; evidence_url: string | null }>(await db.execute(sql`select source_name, case when opportunity_kind = 'directory' then target_url else evidence_url end evidence_url from backlink_opportunities where business_id = ${businessId}::uuid and status = 'acquired' limit 20`)).filter((l) => l.evidence_url);
   for (const l of links) live.push({ kind: "referring link", url: l.evidence_url!, title: l.source_name, verifiedAt: now.toISOString() });
   const blocked = new Map<string, number>();
   for (const p of pubs.filter((x) => x.status === "failed" && x.failure_reason)) blocked.set(p.failure_reason!.slice(0, 120), (blocked.get(p.failure_reason!.slice(0, 120)) ?? 0) + 1);

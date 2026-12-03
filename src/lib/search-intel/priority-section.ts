@@ -6,6 +6,8 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { listHouseAccounts } from "@/lib/house";
 import { loadLatestReport } from "./index";
+import { loadLedger } from "./ledger";
+import { loadPipeline, PLACEMENT_PROFILES, PLATFORMS } from "./placements-pipeline";
 import { loadQueue } from "./recommendations";
 
 export const PRIORITY_SITE = "Send Fable";
@@ -31,8 +33,29 @@ export async function sendfablePrioritySection(): Promise<string> {
   L.push(`  Sign-ups: not measured continuously (GravyBlock cannot read them yet). Last known: ${SIGNUP_SNAPSHOT}.`);
   const p = d?.deep?.placements;
   if (p) L.push(`  Verified external placements: ${p.live.length} publicly reachable (${p.live.filter((x) => x.kind === "youtube video").length} videos). ${p.flags.join("; ")}${p.blocked.length ? `; blocked and never published: ${p.blocked.map((b) => `${b.count} (${b.reason})`).join("; ")}` : ""}`);
+  const pipe = await loadPipeline(house.id);
+  const waiting = pipe.filter((r) => r.stage === "needs_authorization");
+  const live = pipe.filter((r) => r.stage === "acquired");
+  L.push(`  Listings: ${live.length} verified link(s)${live.length ? ` (${live.map((r) => r.listingUrl).join(", ")})` : ""}; ${pipe.filter((r) => r.stage === "submitted" || r.stage === "published").length} submitted or published; ${waiting.length} researched and waiting for your authorization.`);
+  if (waiting.length) {
+    L.push("  Your part (about 10 minutes each; free listing only, decline paid options; then GravyBlock verifies the link itself):");
+    for (const r of waiting.slice(0, 4)) L.push(`    - ${r.platform}: ${PLATFORMS.find((p) => p.name === r.platform)?.submitUrl ?? ""}`);
+    L.push(`  Copy for the submissions: ${PLACEMENT_PROFILES[PRIORITY_SITE]!.packet}`);
+  }
   L.push(`  Handed to SendFable's developer: ${sent[0]?.at ? `last sent to GrokBot ${new Date(sent[0].at).toISOString().slice(0, 10)}` : "nothing sent yet"}. Open items:`);
   for (const r of open) L.push(`    - [${r.ref}] ${r.title}`);
   L.push(`  Items verified done on record: ${done}. This section stays until SendFable reaches ${PRIORITY_EXIT_CLICKS_28} Google clicks in 28 days.`);
+  return L.join("\n");
+}
+
+/** One line per house account: only completed, verified work; zeros shown as zeros. */
+export async function portfolioLedgerSection(): Promise<string> {
+  const L = ["WHAT GRAVYBLOCK ACTUALLY DID, LAST 30 DAYS (published and verified only; referral visitors and sign-ups are not measured for any house site yet)"];
+  L.push("  site | search ops found | videos published | articles published | directory submissions | backlinks verified | Google clicks 28d (before)");
+  for (const h of await listHouseAccounts()) {
+    const l = await loadLedger(h.id).catch(() => null);
+    if (!l) continue;
+    L.push(`  ${h.name} | ${l.discovered.searchOpportunities} | ${l.published.videos} | ${l.published.articles} | ${l.directorySubmissions} | ${l.backlinksVerified} | ${l.search.clicks ?? "unavailable"} (${l.search.clicksPrev ?? "unavailable"})`);
+  }
   return L.join("\n");
 }

@@ -18,6 +18,8 @@ import { loadQueue, unresolvedImprovements, type RecRecord } from "./recommendat
 import { buildPrompt } from "./prompt";
 import { containsSensitive, grokbotConfig, scrubPersonal, sendViaResend, type SendFn } from "./grokbot";
 
+import { ledgerLines } from "./ledger";
+import { STAGE_LABEL } from "./placements-pipeline";
 import { profileFor } from "./profiles";
 
 type Rows<T> = T[];
@@ -229,6 +231,12 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   L.push("- A deployed change is confirmed by a read-only check of the live page; a traffic result is reported only after 28 days of data and is never claimed as caused by the change.");
   // I
   L.push("", "I. ACTIONS, VERIFIED PLACEMENTS AND BLOCKERS (completed work only; drafts, queued and unapproved items are never counted as published)");
+  if (deep?.ledger) L.push(...ledgerLines(deep.ledger));
+  if (deep?.pipeline?.length) {
+    const by = new Map<string, string[]>();
+    for (const r of deep.pipeline) (by.get(STAGE_LABEL[r.stage]) ?? by.set(STAGE_LABEL[r.stage], []).get(STAGE_LABEL[r.stage])!).push(r.stage === "needs_authorization" ? r.platform : `${r.platform}${r.listingUrl ? ` ${r.listingUrl}` : ""}`);
+    L.push(`- Listings: ${[...by.entries()].map(([stage, list]) => `${stage}: ${list.join(", ")}`).join("; ")}. A listing counts as a backlink only once the link itself is verified.`);
+  }
   const a = deep?.activity;
   if (a) {
     L.push(`- Done automatically in the 7 days since ${a.since.slice(0, 10)}: ${a.dailyChecks} daily search checks, ${a.pagesInspected} pages checked in Google's index, ${a.verifiedLive} recommendation(s) confirmed live.`);
