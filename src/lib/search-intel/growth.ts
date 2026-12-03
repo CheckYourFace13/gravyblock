@@ -11,6 +11,7 @@
  */
 import { expectedCtr } from "./analysis";
 import { sectionOf, mobileGap, onTopic, tokensOf, intentOf } from "./deep";
+import { plansFor } from "./growth-plans";
 import { profileFor, type SiteProfile } from "./profiles";
 import { pickTop } from "./prompt";
 import type { Improvement, IntentResearch, SiteIntel } from "./types";
@@ -502,6 +503,41 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
     });
   }
 
+  // 9b. Valuable pages Google has not indexed (URL Inspection): they cannot earn a single visitor until it does.
+  const cov = deep.indexCoverage;
+  const plans = plansFor(intel.site.name);
+  if (cov && !plans.length) {
+    const worth = cov.notIndexed.filter((p) => !/\/(privacy|terms|cookies|legal|login|signup|sign-in|sign-up|account|admin)\b/i.test(pathOf(p.url)));
+    const key = worth.filter((p) => inValuable(p.url));
+    if (worth.length >= 3 && (key.length >= 1 || worth.length >= 8)) {
+      const list = [...key, ...worth.filter((p) => !key.includes(p))].slice(0, 10);
+      const states = [...new Set(list.map((p) => p.state))];
+      drafts.push({
+        kind: "index_gap", category: "technical recovery", issue: "index_gap", identityUrls: [],
+        title: `Get ${worth.length} pages Google has not indexed into the index${key.length ? `, starting with ${pathOf(list[0]!.url)}` : ""}`,
+        urls: list.map((p) => p.url),
+        evidence: [
+          `Google URL Inspection: ${cov.indexed} of ${cov.inspected} inspected sitemap pages are indexed (${cov.sitemapPages} pages in the sitemap).`,
+          `Not indexed: ${list.map((p) => `${pathOf(p.url)} (${p.state}${p.lastCrawl ? `, last crawled ${p.lastCrawl}` : ", never crawled"})`).join("; ")}.`,
+        ],
+        competitorUrls: [],
+        actions: [
+          ...(states.some((x) => /discovered|unknown/i.test(x)) ? ["For pages Google has found but not crawled: link each from relevant, already-indexed pages (navigation, hubs, related content) with descriptive anchor text, and keep a current lastmod in the sitemap."] : []),
+          ...(states.some((x) => /crawled/i.test(x)) ? ["For pages crawled but not indexed: make each clearly more useful and distinct than its siblings, with its own facts; merge pages that cannot be made distinct."] : []),
+          ...(states.some((x) => /duplicate/i.test(x)) ? ["For duplicate verdicts: confirm a self-referencing canonical and content that differs from the page Google preferred."] : []),
+          "After deploying, run URL Inspection on the listed pages and request indexing where it is allowed.",
+        ],
+        acceptance: ["Each listed page is linked from indexed pages, returns 200, is self-canonical and in the sitemap; URL Inspection later reports it indexed."],
+        potentialClicks28: 0,
+        horizon: "medium term", confidence: "high", scope: "site",
+        why: "A page outside the index earns no search visitors at all, however good it is; these pages already exist, so getting them in is cheaper than writing new ones.",
+        uncertainty: "Google chooses what to index, especially on young sites; links and usefulness raise the odds without guaranteeing it.",
+        measure: "How many of the listed pages URL Inspection reports as indexed over the next 4 weeks, then their impressions.",
+        traffic: Math.min(60, worth.length * 4), value: valueOf(list.map((p) => p.url)) + (key.length ? 0.2 : 0), evidenceQ: 1, success: 0.5, systemic: true, effort: 1.5, risk: 1,
+      });
+    }
+  }
+
   // 10. Conversion: only where real search visitors land on pages without the site's own next step (never a generic warning).
   const noPath = intel.openBriefs.find((b) => b.subtype === "no_conversion_path");
   const landing = intel.topPages.filter((p) => p.clicks >= 3 && (noPath?.urls ?? []).includes(p.page));
@@ -532,7 +568,9 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
     seen.add(k);
     return true;
   });
-  return unique.filter(validateImprovement);
+  // owner-prioritised growth plans lead until the live checks show they are done
+  const pinned: Improvement[] = plans.map(({ site: _site, ...p }, n) => ({ ...p, priority: 1000 - n }));
+  return [...pinned, ...unique].filter(validateImprovement);
 }
 
 /** The 3 to 5 opportunities to act on now. */

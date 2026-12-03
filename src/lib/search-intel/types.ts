@@ -1,5 +1,7 @@
 import type { BandRow, Compare, DataStatus, LowCtr, Move, Seasonal } from "./analysis";
 import type { FeatureGap, PageFeatures } from "./competitors";
+import type { Activity, PlacementStore } from "./activity";
+import type { CoverageSummary } from "./index-coverage";
 import type { LaunchPlan, SearchStage } from "./research";
 import type { Cluster, DemandStrength, ImprMove, QP, SeasonalQuery, SectionStat, Split } from "./deep";
 import type { Totals, QueryRow } from "./analysis";
@@ -62,7 +64,7 @@ export type Improvement = {
   identityUrls: string[];
   /** short reference such as SR-1A2B3C, filled in from the stored recommendation so a developer can report back against it */
   ref?: string;
-  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss";
+  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss" | "index_gap" | "growth_plan";
   /** what kind of growth this is, in the owner's terms */
   category?: "technical recovery" | "CTR optimization" | "ranking improvement" | "new search demand" | "conversion";
   title: string;
@@ -89,6 +91,10 @@ export type Improvement = {
   demand?: DemandStrength;
   /** for missing-demand items: the page already answers it (visibility work), the closest page needs expanding, or nothing serves it yet */
   demandMode?: "existing_covers" | "expand" | "new";
+  /** the site's pages that already matched these searches when this was first reported: only a page outside this list (or a changed one) shows new work */
+  coverageKnown?: string[];
+  /** concrete read-only checks of the live site that show a growth plan has been carried out */
+  liveChecks?: Array<{ url: string; linksTo?: string[]; minWords?: number; orRedirect?: boolean }>;
 };
 
 export type DeepIntel = {
@@ -139,6 +145,12 @@ export type DeepIntel = {
   lossChecks?: Array<{ url: string; status: number | null; finalUrl: string; indexable: boolean; canonical: string }>;
   /** where the site stands with Google (launch, early data, established); moves on its own as data accumulates */
   stage?: { stage: SearchStage; reason: string };
+  /** which sitemap pages Google has indexed (URL Inspection, a batch a day); absent when not connected or not yet inspected */
+  indexCoverage?: CoverageSummary | null;
+  /** published items independently verified as publicly reachable, and what is blocked */
+  placements?: PlacementStore | null;
+  /** completed automated work over the last seven days */
+  activity?: Activity;
   /** launch-stage plan (absent once the site is established in Search Console) */
   launch?: LaunchPlan | null;
 };

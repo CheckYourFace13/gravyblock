@@ -119,7 +119,7 @@ test("a rewritten title on the live site completes title work, whoever deployed 
 });
 
 test("a page that now serves missing searches completes the demand item; a non-indexable page does not", () => {
-  const ok = implementationEvidence({ kind: "new_demand" }, [], [], [{ url: "https://rentalnoodle.com/tools/roi-calculator", covered: true, by: "title covers", indexable: true }]);
+  const ok = implementationEvidence({ kind: "new_demand", coverageKnown: [] }, [], [], [{ url: "https://rentalnoodle.com/tools/roi-calculator", covered: true, by: "title covers", indexable: true }]);
   assert.equal(ok?.implemented, true);
   const hidden = implementationEvidence({ kind: "new_demand" }, [], [], [{ url: "https://x.com/p", covered: true, by: "title covers", indexable: false }]);
   assert.equal(hidden?.implemented, false);

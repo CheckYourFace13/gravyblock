@@ -251,7 +251,8 @@ export function sameWork(a: WorkLike, b: WorkLike): boolean {
   const fa = FAMILY[a.kind] ?? a.kind;
   const fb = FAMILY[b.kind] ?? b.kind;
   if (fa !== fb) return false;
-  if (fa === "indexing" || fa === "mobile_ctr" || fa === "conversion") return true; // one site-level item of each
+  if (fa === "indexing" || fa === "mobile_ctr" || fa === "conversion" || fa === "index_gap") return true; // one site-level item of each
+  if (fa === "growth_plan") return a.issue === b.issue;
   const ua = a.urls[0] ? normalizeUrl(a.urls[0]) : null;
   const ub = b.urls[0] ? normalizeUrl(b.urls[0]) : null;
   if (ua && ub && ua === ub && fa !== "demand") return true;
@@ -262,7 +263,7 @@ export function sameWork(a: WorkLike, b: WorkLike): boolean {
   return inter >= 2 && inter / Math.min(ta.size, tb.size) >= 0.6;
 }
 
-export type Coverage = { url: string; covered: boolean; by: string | null; indexable: boolean };
+export type Coverage = { url: string; covered: boolean; by: string | null; indexable: boolean; title?: string };
 export type LiveEvidence = { implemented: boolean; level: "defect_cleared" | "change_observed"; how: string; checks: Check[] };
 
 /**
@@ -274,7 +275,7 @@ export type LiveEvidence = { implemented: boolean; level: "defect_cleared" | "ch
  * Returns null when this kind cannot be judged from the live page (indexing, mobile and conversion are confirmed by their own checks or by the owner).
  * A change being live is NOT a claim that search results improved.
  */
-export function implementationEvidence(r: { kind: string; title?: string; demandMode?: string }, baseline: PageSnap[], current: PageSnap[], coverage: Coverage[]): LiveEvidence | null {
+export function implementationEvidence(r: { kind: string; title?: string; demandMode?: string; coverageKnown?: string[] }, baseline: PageSnap[], current: PageSnap[], coverage: Coverage[]): LiveEvidence | null {
   const base = new Map(baseline.map((b) => [normalizeUrl(b.url), b]));
   const live = current.filter((c) => c.status !== null && c.status < 400);
   const checks: Check[] = [];
@@ -304,7 +305,14 @@ export function implementationEvidence(r: { kind: string; title?: string; demand
   if (fam === "demand") {
     for (const c of coverage) checks.push({ url: c.url, check: "a live, indexable page plainly serves these searches", before: null, after: c.covered ? `${c.by}${c.indexable ? "" : " (but not indexable)"}` : "does not cover them", pass: c.covered && c.indexable });
     const hit = coverage.find((c) => c.covered && c.indexable);
-    return { implemented: Boolean(hit), level: "defect_cleared", how: hit ? `${hit.url} now serves these searches (${hit.by})` : "no live page plainly serves these searches yet", checks };
+    if (!hit) return { implemented: false, level: "defect_cleared", how: "no live page plainly serves these searches yet", checks };
+    // a page containing the words is NOT proof of new work: it must be a page that did not exist among the candidates when this was reported, or one changed since
+    if (!r.coverageKnown) return { implemented: false, level: "defect_cleared", how: `${hit.url} covers the words, but the pages that existed when this was reported were not recorded, so this is not counted as completed work`, checks };
+    const known = new Set(r.coverageKnown.map(normalizeUrl));
+    const before = base.get(normalizeUrl(hit.url));
+    const isNew = !known.has(normalizeUrl(hit.url));
+    const changedSince = Boolean(before && hit.title !== undefined && before.title !== hit.title);
+    return { implemented: isNew || changedSince, level: "defect_cleared", how: isNew ? `${hit.url} is a new page that serves these searches (${hit.by})` : changedSince ? `${hit.url} was changed and serves these searches (${hit.by})` : `${hit.url} already existed and is unchanged`, checks };
   }
   if (fam === "ranking" || r.kind === "template_loss") {
     const c = live[0];

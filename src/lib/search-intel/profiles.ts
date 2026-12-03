@@ -190,3 +190,20 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
 };
 
 export const profileFor = (name: string): SiteProfile | null => SITE_PROFILES[name] ?? null;
+
+/** A cautious profile for a paying customer, built only from its own recorded category. No category means no demand research rather than a guess. */
+export function derivedProfile(category: string | null | undefined): SiteProfile | null {
+  const c = (category ?? "").toLowerCase().replace(/[^a-z0-9 &-]/g, " ").replace(/\s+/g, " ").trim();
+  if (c.length < 4) return null;
+  const words = c.split(/[\s&-]+/).filter((w) => w.length >= 4);
+  if (!words.length) return null;
+  return {
+    what: c,
+    audience: `people looking for ${c}`,
+    conversions: ["an enquiry, booking or purchase"],
+    seeds: [`${c} near me`, `best ${c}`, `${c} prices`, `how to choose ${c}`],
+    topicWords: words,
+    valueWords: words,
+    valuableSections: ["/"],
+  };
+}

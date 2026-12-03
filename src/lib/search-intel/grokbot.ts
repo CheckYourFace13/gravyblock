@@ -22,7 +22,7 @@ const rowsOf = <T>(r: unknown) => r as unknown as Rows<T>;
 
 export const MAX_ATTEMPTS = 5;
 /** Concrete changes only. page_two is a research/validation note and stays in the Friday report and admin, not in GrokBot's inbox. */
-export const ACTIONABLE_KINDS: ReadonlyArray<Improvement["kind"]> = ["indexing", "low_ctr", "near_page_one", "declining", "competitor_gap", "systemic_ctr", "topic_ranking", "cannibalization", "new_demand", "conversion", "mobile_ctr"];
+export const ACTIONABLE_KINDS: ReadonlyArray<Improvement["kind"]> = ["indexing", "low_ctr", "near_page_one", "declining", "competitor_gap", "systemic_ctr", "topic_ranking", "cannibalization", "new_demand", "conversion", "mobile_ctr", "seasonal", "template_loss", "index_gap", "growth_plan"];
 
 export function grokbotConfig(env: Record<string, string | undefined> = process.env) {
   const cap = Number(env.GROKBOT_DAILY_CAP ?? 6);

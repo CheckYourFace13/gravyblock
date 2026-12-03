@@ -23,6 +23,7 @@ import { queueContentForBusiness } from "@/lib/content-gen/queue-content";
 import { sendDailyOwnerReport } from "@/lib/email/daily-owner-report";
 import { sendWeeklyHouseReport } from "@/lib/email/weekly-house-report";
 import { generateMissingSearchIntel, runDailySearchIntel } from "@/lib/search-intel";
+import { listEligibleCustomers } from "@/lib/search-intel/gather";
 import { listHouseAccounts } from "@/lib/house";
 import { processGrokbotQueue } from "@/lib/search-intel/grokbot";
 import { weeklyAuditTick } from "@/lib/search-intel/weekly-audit";
@@ -257,7 +258,8 @@ async function maybeRunDailySearchIntel() {
   try {
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const done = new Set((await db.select({ b: jobs.businessId }).from(jobs).where(and(eq(jobs.type, "search_intel_daily"), gte(jobs.createdAt, dayStart)))).map((r) => r.b));
-    const todo = (await listHouseAccounts()).filter((h) => !done.has(h.id)).slice(0, 3);
+    // every house account, then any paying customer with its own Search Console connected (stored for that account only; nothing is emailed to customers)
+    const todo = [...(await listHouseAccounts()), ...(await listEligibleCustomers())].filter((h) => !done.has(h.id)).slice(0, 3);
     for (const h of todo) {
       const r = await runDailySearchIntel(h.id, now).catch((e) => ({ ok: false, reason: e instanceof Error ? e.message : String(e) }));
       await db.insert(jobs).values({ businessId: h.id, type: "search_intel_daily", status: r.ok ? "completed" : "failed", payload: r as Record<string, unknown> });

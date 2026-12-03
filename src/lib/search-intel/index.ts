@@ -9,7 +9,8 @@ import { gatherSearchIntel, weekEndingFor } from "./gather";
 import { buildPrompt, candidateImprovements, deriveImprovements } from "./prompt";
 import { growthOpportunities } from "./growth";
 import { linkHouseSearchConsole } from "./gsc-link";
-import { collectEmailItems, detectImplemented, loadQueue, markEmailed, supersedeLegacy, measureOutcomes, syncRecommendations, unresolvedImprovements, verifyCompleted, type EmailItem } from "./recommendations";
+import { collectEmailItems, detectImplemented, loadQueue, markEmailed, supersedeLegacy, measureOutcomes, syncRecommendations, unresolvedImprovements, verifyCompleted, siteInventory, type EmailItem } from "./recommendations";
+import { inspectBatch } from "./index-coverage";
 import { BUCKET_LABEL, type EmailBucket } from "./recommendation-model";
 import { enqueueGrokbot, grokbotSummary } from "./grokbot";
 import type { Improvement, SiteIntel } from "./types";
@@ -49,6 +50,8 @@ export async function runDailySearchIntel(businessId: string, now = new Date()):
   // a site without Search Console yet (a new launch) is linked the day its property is verified under the owner's existing Google account
   const link = await linkHouseSearchConsole(businessId).catch(() => null);
   if (link?.status === "linked") console.info("[search-intel] search console linked", link.detail);
+  // a batch of the site's pages is checked in Google's index each day, so unindexed valuable pages are found without slowing the weekly report
+  await siteInventory(businessId).then((inv) => inspectBatch(businessId, inv.urls, 40, now)).catch(() => null);
   const intel = await gatherSearchIntel(businessId, now, { competitors: false });
   if (!intel) return { ok: false, reason: "not_eligible_or_missing" };
   await detectImplemented(businessId, now).catch(() => null);

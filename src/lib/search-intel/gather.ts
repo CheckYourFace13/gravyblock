@@ -15,7 +15,9 @@ import { addDays, type Daily } from "@/lib/case-studies/model";
 import { changesSince, compareWindows, dataStatus, endDayFor, joinWindows, lowCtrPairs, movers, rankingBands, seasonality, type QueryRow, type Row } from "./analysis";
 import { featureGaps, matchCompetitorUrls, newPagesSince, pageFeatures, queryTokens, type PageFeatures } from "./competitors";
 import { brandSplit, brandTokens, cannibalization, clusterQueries, competitorRelevance, emergingQueries, sectionOf, sectionStats, toSplit, tokensOf, trend90, uncaptured, type Split } from "./deep";
-import { profileFor } from "./profiles";
+import { checkPlacements, loadActivity } from "./activity";
+import { loadCoverage, summarizeCoverage } from "./index-coverage";
+import { derivedProfile, profileFor } from "./profiles";
 import { getBusinessTruth } from "@/lib/truth";
 import type { DeepIntel } from "./types";
 
@@ -76,8 +78,24 @@ const rowsOf = <T>(r: unknown) => r as unknown as Rows<T>;
 export async function searchIntelEligible(businessId: string): Promise<boolean> {
   const db = getDb();
   if (!db) return false;
-  const [b] = rowsOf<{ account_type: string }>(await db.execute(sql`select account_type from businesses where id = ${businessId} limit 1`));
-  return b?.account_type === "house";
+  const [b] = rowsOf<{ account_type: string; subscription_status: string | null; connected: boolean }>(await db.execute(sql`select b.account_type, b.subscription_status,
+    exists (select 1 from google_oauth_connections g where g.business_id = b.id and g.search_console_property is not null) connected from businesses b where b.id = ${businessId} limit 1`));
+  return b ? searchIntelAllowed(b.account_type, b.subscription_status, b.connected) : false;
+}
+
+/**
+ * House accounts always. A customer only while it has an ACTIVE paid subscription (or trial) AND has connected its own Search Console: monitoring uses that
+ * customer's own authorization. Customer results are stored for that account only; no customer emails, GrokBot messages or site changes are made.
+ */
+export const searchIntelAllowed = (accountType: string, subscriptionStatus: string | null, searchConsoleConnected: boolean): boolean =>
+  accountType === "house" || (accountType === "customer" && (subscriptionStatus === "active" || subscriptionStatus === "trialing") && searchConsoleConnected);
+
+/** Paying, connected customers (see searchIntelAllowed), for the daily check. */
+export async function listEligibleCustomers(): Promise<Array<{ id: string; name: string }>> {
+  const db = getDb();
+  if (!db) return [];
+  return rowsOf<{ id: string; name: string }>(await db.execute(sql`select b.id, b.name from businesses b where b.account_type = 'customer' and b.subscription_status in ('active', 'trialing')
+    and exists (select 1 from google_oauth_connections g where g.business_id = b.id and g.search_console_property is not null) order by b.name limit 200`));
 }
 
 /** The Friday a report belongs to: today when it is Friday, otherwise the coming Friday. */
@@ -127,7 +145,7 @@ async function competitorSection(
   website: string | null,
   rows: Row[],
   observedAtIso: string,
-  ctx: { topicWords: string[] | null; seeds: string[]; candidates?: string[] } = { topicWords: null, seeds: [] },
+  ctx: { topicWords: string[] | null; seeds: string[]; candidates?: string[]; webSearch?: boolean } = { topicWords: null, seeds: [] },
 ): Promise<{ section: SiteIntel["competitors"]; urlsByHost: Map<string, string[]>; filter: { kept: string[]; rejected: Array<{ site: string; reason: string }> } }> {
   const db = getDb()!;
   const notes: string[] = [];
@@ -168,7 +186,7 @@ async function competitorSection(
   for (const c of onRecord) await consider(c, "on record");
   // candidate sites for the main intents (from the site profile), each verified the same way: its own pages must cover the topic
   for (const w of ctx.candidates ?? []) if (isSafePublicUrl(w)) await consider({ name: new URL(w).hostname.replace(/^www\./, ""), website: w }, "candidate for the site's main intents, verified from its own sitemap");
-  if (kept.length < 2 && ctx.seeds.length) {
+  if (kept.length < 2 && ctx.seeds.length && ctx.webSearch !== false) {
     for (const seed of ctx.seeds.slice(0, 2)) {
       const found = await webSearchSites(seed, 5).catch(() => []);
       for (const f of found) await consider({ name: f.name, website: f.website }, `found by a web search for "${seed}" on ${observedAtIso.slice(0, 10)}; not a Google ranking`);
@@ -216,7 +234,7 @@ async function competitorSection(
 export async function gatherSearchIntel(businessId: string, now = new Date(), opts: { competitors?: boolean } = {}): Promise<SiteIntel | null> {
   const db = getDb();
   if (!db || !(await searchIntelEligible(businessId))) return null;
-  const [biz] = rowsOf<{ name: string; website: string | null }>(await db.execute(sql`select name, website from businesses where id = ${businessId} limit 1`));
+  const [biz] = rowsOf<{ name: string; website: string | null; account_type: string; vertical: string | null; category: string | null; city: string | null }>(await db.execute(sql`select b.name, b.website, b.account_type, b.vertical, b.primary_category category, null::text city from businesses b where b.id = ${businessId} limit 1`));
   if (!biz) return null;
   const today = now.toISOString().slice(0, 10);
   const endDay = endDayFor(today);
@@ -369,7 +387,8 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
   const [au] = rowsOf<{ qualified: number; contacted: number; acquired: number }>(await db.execute(sql`
     select count(*) filter (where status = 'qualified')::int qualified, count(*) filter (where status in ('contacted', 'followed_up'))::int contacted, count(*) filter (where status = 'acquired')::int acquired from backlink_opportunities where business_id = ${businessId}`));
 
-  const profile = profileFor(biz.name);
+  // house sites have owner-written profiles; a customer's is derived only from its own recorded category, never from another account's
+  const profile = biz.account_type === "house" ? profileFor(biz.name) : derivedProfile(biz.category ?? biz.vertical);
   const truth = await getBusinessTruth(businessId).catch(() => null);
   const brand = brandTokens(biz.name, biz.website);
   // The daily change check skips the (slower, polite) competitor and demand research; both run once a week in the full report.
@@ -378,7 +397,7 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
   const stageInfo = searchStage(Boolean(token && property), parts.w28 ? parts.w28.cur.impressions : null);
   const launching = stageInfo.stage !== "established";
   const comp = weekly
-    ? await competitorSection(businessId, biz.website, rows, now.toISOString(), { topicWords: profile?.topicWords ?? null, seeds: profile?.seeds ?? [], candidates: profile?.competitorCandidates ?? [] })
+    ? await competitorSection(businessId, biz.website, rows, now.toISOString(), { topicWords: profile?.topicWords ?? null, seeds: profile?.seeds ?? [], candidates: profile?.competitorCandidates ?? [], webSearch: biz.account_type === "house" })
     : null;
   const competitors: SiteIntel["competitors"] = comp?.section ?? { observedAt: now.toISOString(), known: [], sitemapsRead: 0, pagesObserved: 0, baselineEstablishedToday: [], newPages: [], queries: [], notes: ["Competitors are observed in the weekly report, not in the daily change check."] };
 
@@ -542,6 +561,12 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
     intents,
     partners,
     lossChecks,
+    indexCoverage: await loadCoverage(businessId).then(async (store) => {
+      if (!Object.keys(store).length) return null;
+      return summarizeCoverage(store, inventoryUrls.length ? inventoryUrls : Object.keys(store));
+    }).catch(() => null),
+    placements: await checkPlacements(businessId, now).catch(() => null),
+    activity: await loadActivity(businessId, now).catch(() => undefined),
     stage: stageInfo,
     launch: launching && profile && demand.uncaptured.length
       ? buildLaunchPlan({

@@ -140,6 +140,8 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
     if (deep.templateLosses?.length) L.push(`- Sections losing visibility together: ${deep.templateLosses.slice(0, 3).map((x) => `${x.section} ${x.impressionsPrev} to ${x.impressions} impressions across ${x.pagesPrev} to ${x.pages} pages`).join("; ")}.`);
     else if (deep.sections.length) L.push(`- By site section (28 days vs the 28 before): ${deep.sections.slice(0, 3).map((x) => `${x.section} ${x.clicks} clicks (was ${x.clicksPrev}), ${x.impressions} impressions (was ${x.impressionsPrev})`).join("; ")}.`);
   }
+  const cov = deep?.indexCoverage;
+  if (cov) L.push(`- Google index (URL Inspection): ${cov.indexed} of ${cov.inspected} inspected sitemap pages indexed, of ${cov.sitemapPages} in the sitemap${cov.inspected < cov.sitemapPages ? " (the rest are checked in daily batches and are unknown until then)" : ""}.`);
   const limits = [...d.status.notes, ...d.dataQualityNotes];
   if (limits.length) L.push(`- Data limits: ${limits.join(" ")}`);
 
@@ -225,6 +227,23 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   L.push("", "H. CONFIDENCE AND MEASUREMENT");
   unresolved.forEach((u) => L.push(`- [${u.ref}] confidence ${u.confidence ?? "not rated"}. ${u.uncertainty ? `Uncertain: ${u.uncertainty} ` : ""}Measured by: ${(u.measure ?? "the affected pages' Google clicks over 28 days before and after").replace(/\.$/, "")}.`));
   L.push("- A deployed change is confirmed by a read-only check of the live page; a traffic result is reported only after 28 days of data and is never claimed as caused by the change.");
+  // I
+  L.push("", "I. ACTIONS, VERIFIED PLACEMENTS AND BLOCKERS (completed work only; drafts, queued and unapproved items are never counted as published)");
+  const a = deep?.activity;
+  if (a) {
+    L.push(`- Done automatically in the 7 days since ${a.since.slice(0, 10)}: ${a.dailyChecks} daily search checks, ${a.pagesInspected} pages checked in Google's index, ${a.verifiedLive} recommendation(s) confirmed live.`);
+    L.push(a.handoffs.length ? `- Handed to this site's developer through GrokBot: ${a.handoffs.map((h) => `${h.ref} (${h.sentAt})`).join(", ")}.` : "- Handed to this site's developer through GrokBot this week: nothing new.");
+  }
+  const pl = deep?.placements;
+  if (pl?.live.length) L.push(`- Verified external placements (publicly reachable on ${pl.checkedAt.slice(0, 10)}): ${pl.live.slice(0, 6).map((x) => `${x.kind} ${x.url}`).join("; ")}${pl.live.length > 6 ? `; and ${pl.live.length - 6} more` : ""}.`);
+  else L.push("- Verified external placements: none on record.");
+  const blockers = [
+    ...(d.googleConnected ? [] : ["Search Console is not connected: Google data is unavailable (not zero)"]),
+    ...(pl?.flags ?? []),
+    ...(pl?.awaitingApproval ? [`${pl.awaitingApproval} video(s) wait for the owner's approval`] : []),
+    ...(pl?.blocked ?? []).map((b) => `${b.count} video(s) never published: ${b.reason}`),
+  ];
+  L.push(`- Blockers: ${blockers.length ? blockers.join("; ") : "none that need the owner"}. Cold outreach stays paused.`);
   const text = scrubPersonal(L.join("\n"));
   return { subject: `[GravyBlock Weekly Audit] ${i.week} — ${i.report.name} (${i.index} of ${i.total})`, text, buckets };
 }

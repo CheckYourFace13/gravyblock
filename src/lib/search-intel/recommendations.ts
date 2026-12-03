@@ -13,6 +13,7 @@ import {
 } from "./recommendation-model";
 import { coversIntent, fetchDetail, inventoryMatches } from "./research";
 import { readSitemapUrls } from "./gather";
+import { isIndexedState, loadCoverage } from "./index-coverage";
 import { pickTop } from "./prompt";
 import type { Improvement } from "./types";
 
@@ -86,9 +87,9 @@ async function logEvent(recommendationId: string, businessId: string, type: stri
 }
 
 /** Read-only snapshots of the affected pages (up to three), used as the "before" for verification. */
-export async function captureSnapshots(urls: string[], now: Date): Promise<PageSnap[]> {
+export async function captureSnapshots(urls: string[], now: Date, max = 3): Promise<PageSnap[]> {
   const out: PageSnap[] = [];
-  for (const u of [...new Set(urls)].slice(0, 3)) {
+  for (const u of [...new Set(urls)].slice(0, max)) {
     if (!isSafePublicUrl(u)) continue;
     const r = await safeFetchText(u, { timeoutMs: 9000, maxBytes: 500_000 });
     out.push(r.ok ? snapshotFromHtml(u, r.status, r.body, r.headers.get("x-robots-tag"), now.toISOString()) : snapshotFromHtml(u, null, "", null, now.toISOString()));
@@ -118,7 +119,15 @@ export async function siteInventory(businessId: string): Promise<SiteInventory> 
  * Checks one recommendation against the live site: its own pages compared with the snapshots taken when it was first reported and, for searches the site
  * was missing, whether any page on the site (found through its sitemap) now plainly serves them. Null when this kind cannot be judged from the live pages.
  */
-export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" | "title" | "evidence" | "targetQueries" | "demandMode">, baseline: PageSnap[] | null, inv: SiteInventory, now: Date): Promise<LiveEvidence | null> {
+export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" | "title" | "evidence" | "targetQueries" | "demandMode" | "coverageKnown" | "liveChecks">, baseline: PageSnap[] | null, inv: SiteInventory, now: Date, businessId?: string): Promise<LiveEvidence | null> {
+  if (imp.kind === "growth_plan") return imp.liveChecks?.length ? checkPlan(imp.liveChecks) : null;
+  if (imp.kind === "index_gap") {
+    if (!businessId || !imp.urls.length) return null;
+    const store = await loadCoverage(businessId);
+    const checks = imp.urls.map((u) => ({ url: u, check: "indexed by Google (URL Inspection)", before: "not indexed when reported", after: store[u] ? `${store[u]!.state} (checked ${store[u]!.at.slice(0, 10)})` : "not inspected", pass: Boolean(store[u] && isIndexedState(store[u]!.state)) }));
+    const ok = checks.every((c) => c.pass);
+    return { implemented: ok, level: "defect_cleared", how: ok ? "Google now reports every listed page as indexed" : `${checks.filter((c) => c.pass).length} of ${checks.length} listed pages are indexed`, checks };
+  }
   const current = await captureSnapshots(imp.urls, now);
   const coverage: Coverage[] = [];
   if (imp.kind === "new_demand" || imp.kind === "seasonal") {
@@ -133,13 +142,34 @@ export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" 
       for (const [, f] of details) {
         if (!f) continue;
         const c = coversIntent(f, [q]);
-        if (c.covered && f.indexable) { coverage.push({ url: f.url, covered: true, by: c.by, indexable: true }); found = true; break; }
+        if (c.covered && f.indexable) { coverage.push({ url: f.url, covered: true, by: c.by, indexable: true, title: f.title }); found = true; break; }
       }
       if (found) break;
     }
     if (!found) for (const [, f] of details) if (f) coverage.push({ url: f.url, covered: false, by: null, indexable: f.indexable });
   }
   return implementationEvidence(imp, baseline ?? [], current, coverage);
+}
+
+/** The concrete checks of a growth plan, read only: required links present, or a thin page expanded (or redirected). */
+async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<LiveEvidence> {
+  const checks: LiveEvidence["checks"] = [];
+  for (const c of list) {
+    const r = isSafePublicUrl(c.url) ? await safeFetchText(c.url, { timeoutMs: 9000, maxBytes: 700_000 }) : null;
+    if (!r || !r.ok) { checks.push({ url: c.url, check: "page readable", before: null, after: "could not be read", pass: false }); continue; }
+    const body = r.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+    for (const path of c.linksTo ?? []) {
+      const pass = new RegExp(`href="(https?://[^"/]+)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["?#]`).test(body);
+      checks.push({ url: c.url, check: `links to ${path}`, before: null, after: pass ? "present" : "missing", pass });
+    }
+    if (c.minWords) {
+      const words = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().split(" ").length;
+      const redirected = Boolean(c.orRedirect && normalizeUrl(r.finalUrl) !== normalizeUrl(c.url));
+      checks.push({ url: c.url, check: `at least ${c.minWords} words${c.orRedirect ? " or redirected" : ""}`, before: null, after: redirected ? `redirects to ${r.finalUrl}` : `about ${words} words`, pass: redirected || words >= c.minWords });
+    }
+  }
+  const ok = checks.length > 0 && checks.every((c) => c.pass);
+  return { implemented: ok, level: "change_observed", how: ok ? "every concrete check of the plan passes on the live site" : `${checks.filter((c) => c.pass).length} of ${checks.length} concrete checks pass`, checks };
 }
 
 /**
@@ -155,7 +185,7 @@ export async function detectImplemented(businessId: string, now = new Date(), op
   if (!recs.length) return out;
   const inv = await siteInventory(businessId);
   for (const r of recs) {
-    const ev = await liveImplementation(r.improvement, r.baseline, inv, now).catch(() => null);
+    const ev = await liveImplementation(r.improvement, r.baseline, inv, now, businessId).catch(() => null);
     if (!ev) continue;
     out.checked++;
     if (!ev.implemented) continue;
@@ -200,14 +230,23 @@ export async function syncRecommendations(businessId: string, candidates: Improv
     let stillLive: boolean | null = null;
     if (ex && ex.status === "verified") {
       inv = inv ?? (await siteInventory(businessId));
-      const ev = await liveImplementation(ex.improvement as Improvement, (ex.baseline as PageSnap[] | null) ?? null, inv, now).catch(() => null);
+      const ev = await liveImplementation(ex.improvement as Improvement, (ex.baseline as PageSnap[] | null) ?? null, inv, now, businessId).catch(() => null);
       stillLive = ev ? ev.implemented : null;
     }
     const decision = onSeen(ex ? { status: ex.status as Status, verifiedAt: d(ex.verified_at), occurrence: Number(ex.occurrence) } : null, now, stillLive);
     if (decision.action === "create") {
-      const baseline = await captureSnapshots(imp.urls, now);
+      let watch = imp.urls;
+      let stored = json;
+      if (imp.kind === "new_demand" || imp.kind === "seasonal") {
+        // note which of the site's pages already match these searches, so a page that merely existed is never later counted as completed work
+        inv = inv ?? (await siteInventory(businessId));
+        const known = [...new Set([...imp.urls, ...targetQueriesOf(imp).flatMap((q) => inventoryMatches(inv!.urls, q, 3))])].slice(0, 15);
+        watch = known;
+        stored = JSON.stringify({ ...(JSON.parse(json) as Improvement), coverageKnown: known });
+      }
+      const baseline = await captureSnapshots(watch, now, watch === imp.urls ? 3 : 8);
       const [row] = rowsOf<{ id: string }>(await db.execute(sql`insert into search_recommendations (business_id, fingerprint, kind, issue, title, improvement, priority, last_report_week, baseline)
-        values (${businessId}, ${fp}, ${imp.kind}, ${imp.issue}, ${imp.title}, ${json}::jsonb, ${imp.priority}, ${week}, ${JSON.stringify(baseline)}::jsonb)
+        values (${businessId}, ${fp}, ${imp.kind}, ${imp.issue}, ${imp.title}, ${stored}::jsonb, ${imp.priority}, ${week}, ${JSON.stringify(baseline)}::jsonb)
         on conflict (business_id, fingerprint) do nothing returning id`));
       if (row) {
         await logEvent(row.id, businessId, "seen", { to: "new", note: "first reported", meta: { week } });
@@ -226,9 +265,9 @@ export async function syncRecommendations(businessId: string, candidates: Improv
       continue;
     }
     // update or keep: refresh the evidence and last-seen only; status, timestamps and history are never touched here. Verified work keeps the improvement it was
-    // verified against (its targets and evidence), so later checks compare like with like.
+    // verified against (its targets and evidence), so later checks compare like with like. The record of which pages already existed is always carried forward.
     if (decision.action === "keep" && ex!.status === "verified") await db.execute(sql`update search_recommendations set last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
-    else await db.execute(sql`update search_recommendations set improvement = ${json}::jsonb, title = ${imp.title}, priority = ${imp.priority}, last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
+    else await db.execute(sql`update search_recommendations set improvement = ${JSON.stringify({ ...(JSON.parse(json) as Improvement), coverageKnown: (ex!.improvement as Improvement | null)?.coverageKnown })}::jsonb, title = ${imp.title}, priority = ${imp.priority}, last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
     if (decision.action === "update" && ex!.last_report_week !== week) await logEvent(id, businessId, "seen", { note: "seen again in a later weekly report", meta: { week } });
     if (decision.action === "update") out.updated++;
     else out.kept++;
@@ -308,10 +347,16 @@ export async function verifyCompleted(businessId: string, now = new Date()): Pro
   for (const r of recs) {
     const current = await captureSnapshots(r.improvement.urls, now);
     let v = evaluateVerification(r.kind, r.issue, r.baseline ?? [], current, now);
+    if (r.kind === "growth_plan" || r.kind === "index_gap") {
+      // these are confirmed only by their own concrete checks, never by "the page differs"
+      const ev = await liveImplementation(r.improvement, r.baseline, { urls: [] }, now, businessId).catch(() => null);
+      v = ev ? { deployed: ev.implemented, level: ev.implemented ? ev.level : "none", checks: ev.checks, at: now.toISOString(), note: ev.how } : { deployed: null, level: "none", checks: [], at: now.toISOString(), note: "could not be checked" };
+    }
     if (v.deployed !== true && (r.kind === "new_demand" || r.kind === "seasonal")) {
       // searches the site was missing are served by whichever page now covers them, which may be a new page not listed when the work was recommended
       inv = inv ?? (await siteInventory(businessId));
-      const ev = await liveImplementation(r.improvement, r.baseline, inv, now).catch(() => null);
+      // the owner or developer has reported this done, so a live page that serves the searches confirms it
+      const ev = await liveImplementation({ ...r.improvement, coverageKnown: r.improvement.coverageKnown ?? [] }, r.baseline, inv, now, businessId).catch(() => null);
       if (ev?.implemented) v = { deployed: true, level: ev.level, checks: ev.checks, at: now.toISOString(), note: `${ev.how}. This confirms the change is live, not that search results improved.` };
     }
     await db.execute(sql`update search_recommendations set verification = ${JSON.stringify(v)}::jsonb where id = ${r.id}::uuid`);
