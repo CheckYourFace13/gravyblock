@@ -1148,6 +1148,23 @@ setInterval(() => {
   })();
 }, 30_000);
 
+// One-time multi-part GrokBot reports: stored parts are delivered from here, a few minutes apart, so a delivery survives restarts and needs no open session.
+let outboxRunning = false;
+setInterval(() => {
+  if (outboxRunning) return;
+  outboxRunning = true;
+  void (async () => {
+    try {
+      const { outboxTick } = await import("@/lib/search-intel/outbox");
+      for (const r of await outboxTick()) console[r.step.includes("fail") ? "error" : "info"]("[worker] grokbot outbox", JSON.stringify(r));
+    } catch (error) {
+      console.error("[worker] grokbot outbox failed", { error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      outboxRunning = false;
+    }
+  })();
+}, 60_000);
+
 console.info("[worker] started", {
   intervalMs: WORKER_INTERVAL_MS,
   jobsPerTick: JOBS_PER_TICK,

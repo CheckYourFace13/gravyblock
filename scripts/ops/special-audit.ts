@@ -1,5 +1,5 @@
 // One-time SEARCH GROWTH & INDEXING AUDIT to GrokBot (2026-12-04), built from the existing reports, recommendation queue and GrokBot delivery. Read only toward
-// every site. Idempotent: each part has its own delivery key, so running it again never sends a part twice. Parts are spaced at least five minutes apart.
+// every site. Idempotent: each part has its own delivery key, so running it again never sends a part twice. `send` stores the parts for the worker to deliver, five minutes apart.
 //   dryrun: tsx --env-file=.env scripts/ops/special-audit.ts dryrun <verification.jsonl> [outfile]
 //   send:   tsx --env-file=.env scripts/ops/special-audit.ts send <verification.jsonl>
 import { readFileSync, writeFileSync } from "node:fs";
@@ -7,11 +7,12 @@ import { sql } from "drizzle-orm";
 import { getDb } from "../../src/lib/db";
 import { listHouseAccounts } from "../../src/lib/house";
 import { loadLatestReport } from "../../src/lib/search-intel";
-import { containsSensitive, grokbotConfig, scrubPersonal, sendViaResend } from "../../src/lib/search-intel/grokbot";
-import { measureSite, recordBaseline } from "../../src/lib/search-intel/followup";
+import { containsSensitive, grokbotConfig, scrubPersonal } from "../../src/lib/search-intel/grokbot";
+import { enqueueOutbox } from "../../src/lib/search-intel/outbox";
+import { measureSite } from "../../src/lib/search-intel/followup";
 import { buildPrompt, pickTop } from "../../src/lib/search-intel/prompt";
-import { loadQueue, logRecommendationEvent, type RecRecord } from "../../src/lib/search-intel/recommendations";
-import { packParts, PART_GAP_MS, PART_LIMIT_CHARS, relativize, siteBase } from "../../src/lib/search-intel/weekly-audit";
+import { loadQueue, type RecRecord } from "../../src/lib/search-intel/recommendations";
+import { packParts, PART_LIMIT_CHARS, relativize, siteBase } from "../../src/lib/search-intel/weekly-audit";
 
 const KEY = "special:search-growth-2026-12-04";
 const SUBJECT = "GRAVYBLOCK SPECIAL AUDIT — Search Growth & Indexing — 13 House Accounts";
@@ -41,6 +42,10 @@ const clean = (s: string) => s.replace(/�/g, "'");
 async function main() {
   const [mode, file, outFile] = process.argv.slice(2);
   const db = getDb()!;
+  if (mode === "send") {
+    const [out] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from grokbot_deliveries where idempotency_key like ${`${KEY}:part:%`} and status = 'sent'`));
+    if (Number(out?.n ?? 0)) return console.log(`this report already has ${out!.n} delivered part(s); nothing queued`);
+  }
   const verif = new Map(readFileSync(file!, "utf8").split("\n").filter((l) => l.startsWith("SITE ")).map((l) => JSON.parse(l.slice(5)) as Verif).map((v) => [v.site, v]));
   const houses = await listHouseAccounts();
   const ordered = [...ORDER.map((n) => houses.find((h) => h.name === n)).filter((h): h is NonNullable<typeof h> => !!h), ...houses.filter((h) => !ORDER.includes(h.name))];
@@ -143,29 +148,14 @@ async function main() {
   if (!complete || texts.some((t) => containsSensitive(t))) throw new Error("refusing to send: incomplete or sensitive content");
   const cfg = grokbotConfig();
   if (cfg.paused) throw new Error("GrokBot delivery is paused");
-  let sentCount = 0;
-  for (let n = 0; n < texts.length; n++) {
-    const key = `${KEY}:part:${n + 1}`;
-    const subject = `${SUBJECT} (Part ${n + 1} of ${texts.length})`;
-    const [have] = rowsOf<{ status: string }>(await db.execute(sql`select status from grokbot_deliveries where idempotency_key = ${key}`));
-    if (have?.status === "sent") { console.log(`part ${n + 1} already sent`); sentCount++; continue; }
-    await db.execute(sql`insert into grokbot_deliveries (occurrence, idempotency_key, kind, status, subject) values (1, ${key}, 'special_audit', 'sending', ${subject}) on conflict (idempotency_key) do update set status = 'sending', attempts = grokbot_deliveries.attempts + 1, updated_at = now()`);
-    const r = await sendViaResend({ to: cfg.to, from: cfg.from, subject, text: texts[n]!, html: "", idempotencyKey: key });
-    if (!r.ok) {
-      await db.execute(sql`update grokbot_deliveries set status = 'failed', last_error = ${r.error ?? "send failed"}, updated_at = now() where idempotency_key = ${key}`);
-      throw new Error(`part ${n + 1} failed: ${r.error}`);
-    }
-    await db.execute(sql`update grokbot_deliveries set status = 'sent', sent_at = now(), resend_email_id = ${r.id ?? null}, last_error = null, updated_at = now() where idempotency_key = ${key}`);
-    console.log(new Date().toISOString(), `part ${n + 1} sent, id ${r.id}`);
-    sentCount++;
-    if (n + 1 < texts.length) await new Promise((res) => setTimeout(res, PART_GAP_MS + 5_000));
-  }
-  for (const rec of included) {
-    await db.execute(sql`update search_recommendations set copied_at = coalesce(copied_at, now()), copy_count = copy_count + 1 where id = ${rec.id}::uuid`);
-    await logRecommendationEvent(rec.id, rec.businessId, "sent_to_grokbot", { note: "included in the one-time special search growth and indexing audit of 2026-12-04; workflow status unchanged" });
-  }
-  await recordBaseline("special-audit-2026-12-04");
-  await db.execute(sql`insert into jobs (type, status, payload) values ('search_intel_baseline_complete', 'completed', ${JSON.stringify({ note: "delivered in the special audit of 2026-12-04; only later occurrences are emailed individually" })}::jsonb)`);
-  console.log(`SPECIAL AUDIT SENT: ${sentCount} of ${texts.length} parts to GrokBot`);
+  // stored once, then delivered by the running worker: this script can exit (or its session can end) immediately
+  const r = await enqueueOutbox({
+    key: KEY,
+    parts: texts.map((text, n) => ({ subject: `${SUBJECT} (Part ${n + 1} of ${texts.length})`, text })),
+    recommendations: included.map((x) => ({ id: x.id, businessId: x.businessId })),
+    note: "included in the one-time special search growth and indexing audit of 2026-12-04; workflow status unchanged",
+    baselineLabel: "special-audit-2026-12-04",
+  });
+  console.log(r.queued ? `QUEUED ${texts.length} parts; the worker sends them at least five minutes apart` : `nothing queued: ${r.reason}`);
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => setTimeout(() => process.exit(), 500));
