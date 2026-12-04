@@ -42,7 +42,7 @@ test("13 or more sites: every site lands in exactly one part under the size limi
   const blocks = Array.from({ length: 13 }, (_, i) => "x".repeat(20_000 + i * 500));
   const parts = packParts(blocks);
   assert.deepEqual(parts.flat().sort((a, b) => a - b), [...Array(13).keys()]);
-  assert.ok(parts.length >= 5);
+  assert.ok(parts.length >= 4);
   for (const p of parts) assert.ok(p.reduce((n, i) => n + blocks[i]!.length, 0) <= PART_LIMIT_CHARS || p.length === 1);
 });
 

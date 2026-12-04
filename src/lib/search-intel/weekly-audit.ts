@@ -332,7 +332,7 @@ async function finish(id: string, r: { ok: boolean; id?: string; error?: string 
  * Deliverability: the audit goes out as a few plain-text parts (each kept under Gmail's ~100 KB clipping size, whole sites never split), at least
  * PART_GAP_MS apart, instead of one email per site in a burst. Part 1 starts with the portfolio summary. No HTML, no tracking, no attachments.
  */
-export const PART_LIMIT_CHARS = 60_000;
+export const PART_LIMIT_CHARS = 90_000;
 export const PART_GAP_MS = 5 * 60_000;
 
 export function packParts(blocks: string[], limit = PART_LIMIT_CHARS): number[][] {

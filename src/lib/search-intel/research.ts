@@ -145,6 +145,9 @@ export function coversIntent(p: Pick<PageDetail, "title" | "h1" | "headings" | "
 /** Sections (headings) competing pages have whose subject our page never mentions. Short heading labels only, as research: never content to copy. */
 const PAGE_FURNITURE = /^(written by|by |about |step \d|\d{1,2}[.)]\s)|\b(plan upgrade|dark mode|pixel[- ]perfect|sign ?up|log ?in|subscribe|related (posts|articles|resources)|read more|get started|newsletter templates|table of contents|author|footer)\b/i;
 
+/** A heading phrased as a reader's question: the only competitor headings reliable enough to ask a developer to answer. */
+export const isReaderQuestion = (heading: string) => /^"?(how|what|why|which|when|where|is|are|can|do|does|should)/i.test(heading);
+
 export function topicGaps(ours: Pick<PageDetail, "text"> | null, theirs: Array<Pick<PageDetail, "url" | "headings">>, max = 5): string[] {
   const out: string[] = [];
   const seen = new Set<string>();

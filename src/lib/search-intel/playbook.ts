@@ -5,6 +5,7 @@
  */
 import { onTopic } from "./deep";
 import { passRule } from "./lifecycle";
+import { isReaderQuestion } from "./research";
 import { profileFor, derivedProfile, type SiteProfile } from "./profiles";
 import { normalizeUrl, targetQueriesOf } from "./recommendation-model";
 import type { RecRecord } from "./recommendations";
@@ -160,7 +161,7 @@ export function strategyFor(intel: SiteIntel, queue: Rec[]): Strategy {
     s.build.push({ what: ex ? `${ex.covers ? "Make findable" : "Expand"} ${pathOf(ex.url)} for "${g.label}"${g.queries.length > 1 ? ` (also "${g.queries[1]}")` : ""}.` : `New resource for "${g.label}"${g.queries.length > 1 ? ` (also "${g.queries[1]}")` : ""}.`, why: `INFERRED demand (autocomplete shows people type it, not how often; the site has no Google visibility for it)${g.competitorPages[0] ? `; a competitor publishes ${g.competitorPages[0].url}` : ""}. ${p?.demandHint ?? ""}`.trim() });
   }
   // only headings that are a reader's question: other competitor headings are too often page furniture to recommend
-  const asked = (i: { theyCover: string[] }) => i.theyCover.map((x) => x.replace(/ \(https?:[^)]+\)$/, "")).filter((x) => /^"?(how|what|why|which|when|where|is|are|can|do|does|should)\b/i.test(x));
+  const asked = (i: { theyCover: string[] }) => i.theyCover.map((x) => x.replace(/ \(https?:[^)]+\)$/, "")).filter(isReaderQuestion);
   for (const i of (deep?.intents ?? []).filter((x) => asked(x).length && rel(x.label)).slice(0, 1))
     s.build.push({ what: `Answer what competing pages cover for "${i.label}": ${asked(i).slice(0, 2).join("; ")}.`, why: `COMPETITOR PAGES observed ${i.observedAt.slice(0, 10)}${i.competitorPages[0] ? ` (${i.competitorPages[0].url})` : ""}; this is topic coverage, not evidence of their rankings or traffic.` });
   const ahead = deep?.seasonalAhead?.queries.filter((q) => rel(q.query)).slice(0, 2) ?? [];
@@ -273,7 +274,7 @@ export function rankActions(queue: Rec[], intel: SiteIntel, max: number, covered
 
 /* ───────────── the hand-off for one action ───────────── */
 
-export function evidenceLines(imp: Improvement, intel: SiteIntel): string[] {
+export function evidenceLines(imp: Improvement, intel: SiteIntel, recorded = true): string[] {
   const t = intel.deep?.tables;
   const L: string[] = [];
   if (t) {
@@ -289,7 +290,8 @@ export function evidenceLines(imp: Improvement, intel: SiteIntel): string[] {
       L.push(row ? `  search ${qLine(row, t)}` : `  search "${q}": Google returns no impressions for this site (this is the gap; demand is inferred, not measured)`);
     }
   }
-  if (imp.evidence.length) L.push("Evidence recorded on the request:", ...imp.evidence.slice(0, 6).map((e) => `  ${e}`));
+  if (!recorded) L.push("Evidence recorded on the request and its instruction: section F, same ID.");
+  else if (imp.evidence.length) L.push("Evidence recorded on the request:", ...imp.evidence.slice(0, 6).map((e) => `  ${e}`));
   return L;
 }
 
@@ -345,7 +347,7 @@ export function actionLines(a: Ranked, n: number, intel: SiteIntel, queue: Rec[]
     "   Affected URLs:",
     ...indent(imp.urls.length ? imp.urls : ["none yet: the work creates the page"]),
     "   Evidence:",
-    ...indent(evidenceLines(imp, intel)),
+    ...indent(evidenceLines(imp, intel, requestedAt !== null)),
   ];
   if (requestedAt) L.push("   Implementation:", ...indent(imp.actions), "   Acceptance tests:", ...indent(imp.acceptance));
   L.push("   Must remain unchanged:", ...indent([...preserveLines(imp, intel, queue), ...locked]));

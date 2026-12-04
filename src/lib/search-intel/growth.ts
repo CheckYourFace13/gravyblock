@@ -9,6 +9,7 @@
  * Categories: technical recovery, CTR optimization, ranking improvement, new search demand, conversion.
  * Rejected on purpose: generic hygiene warnings, single-page nits when a template is the cause, widget proposals, weak demand, and any corrupted text.
  */
+import { isReaderQuestion } from "./research";
 import { expectedCtr } from "./analysis";
 import { sectionOf, mobileGap, onTopic, tokensOf, intentOf } from "./deep";
 import { plansFor } from "./growth-plans";
@@ -320,7 +321,7 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
       competitorUrls: (research?.competitorPages.map((p) => `${p.url} ("${p.title.slice(0, 70)}", observed ${p.observedAt.slice(0, 10)})`) ?? refs.flatMap((q) => q.competitorPages.map((p) => `${p.url} ("${p.title}", observed ${p.observedAt.slice(0, 10)})`))).slice(0, 3),
       actions: [
         intentAction,
-        ...(research?.theyCover.length ? [`Where it genuinely helps the searcher, cover what competing pages answer and ours does not (in the site's own words and data): ${research.theyCover.slice(0, 3).map((x) => x.replace(/ \(https?:[^)]+\)$/, "")).join("; ")}.`] : []),
+        ...(research?.theyCover.some(isReaderQuestion) ? [`Where it genuinely helps the searcher, answer these questions competing pages answer and ours does not (in the site's own words and data): ${research.theyCover.filter(isReaderQuestion).slice(0, 3).map((x) => x.replace(/ \(https?:[^)]+\)$/, "")).join("; ")}.`] : []),
         ...(c.position > 20 ? [`Make ${pathOf(page)} the most useful page for this intent using the site's own knowledge (verified options, prices or availability where true, how to choose, what to expect), not a longer generic article.`] : []),
         "Add internal links to this page from related, already-indexed pages with descriptive anchor text.",
         "Write in the site's own voice from its own facts; do not copy competitor text or structure.",
