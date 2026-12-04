@@ -15,6 +15,9 @@ type Rec = Pick<RecRecord, "id" | "ref" | "status" | "occurrence" | "firstSeenAt
 
 const OPEN = ["new", "opened", "in_progress", "completed"];
 const DEMAND_KINDS = ["new_demand", "seasonal", "emerging"];
+/** a site developer's multi-part hand-off already covers further content work on the pages it names */
+const PLAN_KINDS = ["growth_plan", "technical_fix"];
+const CONTENT_KINDS = [...DEMAND_KINDS, "topic_ranking", "low_ctr", "near_page_one", "page_two", "competitor_gap"];
 
 /** The latest request for each record's CURRENT occurrence: anything sent before a reopening belongs to the earlier occurrence. */
 export function currentHandoffs(queue: Rec[], marks: HandoffMark[]): Handed {
@@ -37,6 +40,7 @@ export function repeatOf(imp: Improvement, self: string, queue: Rec[], handed: H
     queue.find((q) => {
       if (q.id === self || !handed.has(q.id) || !OPEN.includes(q.status)) return false;
       if (sameWork(imp, q.improvement)) return true;
+      if (page && PLAN_KINDS.includes(q.improvement.kind) && CONTENT_KINDS.includes(imp.kind) && q.improvement.urls.some((u) => normalizeUrl(u) === page)) return true;
       return Boolean(page) && DEMAND_KINDS.includes(imp.kind) && DEMAND_KINDS.includes(q.improvement.kind) && normalizeUrl(q.improvement.urls[0] ?? "") === page;
     }) ?? null
   );

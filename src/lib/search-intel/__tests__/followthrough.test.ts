@@ -50,3 +50,10 @@ test("a sitemap Google has not read for two months is stale and a fresh read clo
   assert.equal(sitemapStates([{ path: "s", lastDownloaded: "2026-06-09T00:00:00Z" }], now)[0]!.stale, true);
   assert.equal(sitemapStates([{ path: "s", lastDownloaded: "2026-12-03T00:00:00Z", contents: [{ submitted: "218" }] }], now)[0]!.stale, false);
 });
+
+test("content work on a page an open hand-off already names is part of that request", () => {
+  const queue = [rec("SR-PLAN", { kind: "growth_plan", urls: ["https://x.com/tools", "https://x.com/solutions/real-estate"] }), rec("SR-TOPIC", { kind: "topic_ranking", urls: ["https://x.com/solutions/real-estate"] }), rec("SR-INDEX", { kind: "index_gap", urls: ["https://x.com/tools"] })];
+  const s = splitRequests(queue.map((q) => q.improvement), queue, currentHandoffs(queue, [mark("SR-PLAN", "2026-12-04T02:43:00Z")]));
+  assert.deepEqual(s.standing.map((x) => [x.ref, x.coveredBy ?? null]), [["SR-PLAN", null], ["SR-TOPIC", "SR-PLAN"]]);
+  assert.deepEqual(s.fresh.map((f) => f.ref), ["SR-INDEX"]);
+});
