@@ -190,7 +190,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     conversions: ["inquiry / contact", "game follows"],
     seeds: ["small business website design and seo", "aeo services", "answer engine optimization agency", "local seo and website package"],
     topicWords: ["website", "design", "seo", "aeo", "agency", "marketing", "automation", "games", "studio"],
-    offAudience: /\b(india|pakistan|bangladesh|nepal|nigeria|kenya|malaysia|singapore|philippines|dubai|sri lanka|australia)\b/i, // another country's market
+    offAudience: /\b(india|pakistan|bangladesh|nepal|nigeria|kenya|malaysia|singapore|philippines|dubai|sri lanka|australia|hyderabad|delhi|mumbai|bangalore|bengaluru|chennai|pune|kolkata|noida)\b/i, // another country's market
     valuableSections: ["/", "/games"],
   },
 };

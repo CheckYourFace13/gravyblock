@@ -61,3 +61,9 @@ test("a shared year is not a topic match, and other countries' searches are off 
   assert.deepEqual(inventoryMatches(["https://x.com/stories/norovirus-oyster-outbreak-2026-british-columbia"], "measles outbreak 2026 usa"), []);
   assert.ok(profileFor("iScream Studio")!.offAudience!.test("seo services malaysia"));
 });
+
+test("a section name alone does not make an item page match a search", () => {
+  assert.deepEqual(inventoryMatches(["https://x.com/drink/hemingway-special"], "drink specials today"), []);
+  assert.deepEqual(inventoryMatches(["https://x.com/tools/rental-roi"], "rental property calculator roi"), ["https://x.com/tools/rental-roi"]);
+  assert.deepEqual(inventoryMatches(["https://x.com/docs/billable-hours"], "billable hours tracker"), ["https://x.com/docs/billable-hours"]);
+});

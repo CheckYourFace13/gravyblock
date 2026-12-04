@@ -100,6 +100,13 @@ export function inventoryMatches(urls: string[], query: string, max = 3, min = 0
     }
     const hay = new Set(tokensOf(path.replace(/[/_-]+/g, " ")));
     const hits = toks.filter((t) => hay.has(t)).length;
+    // under a section, the page's own name must carry the match: /drink/hemingway-special is not a page about "drink specials" because it sits under /drink
+    const segments = path.split("/").filter(Boolean);
+    if (segments.length > 1 && toks.length > 1) {
+      const leaf = tokensOf(segments.at(-1)!.replace(/[_-]+/g, " "));
+      const own = leaf.filter((t) => toks.includes(t)).length;
+      if (own < 2 && own < leaf.length) return 0;
+    }
     // ties go to the page whose own address is mostly about this search (/tools/rental-roi over /resources/rental-property-tax-deductions)
     const precision = hay.size ? hits / hay.size : 0;
     return toks.length === 1 ? (hits ? 1 : 0) : hits >= 2 ? hits / toks.length + precision * 0.1 : 0;
