@@ -86,7 +86,8 @@ export async function fetchDetail(url: string, observedAt: string): Promise<Page
 
 /** The site's own pages whose address best matches a search (most of its meaningful words in the path), best first. */
 export function inventoryMatches(urls: string[], query: string, max = 3, min = 0.5): string[] {
-  const toks = tokensOf(query);
+  // a year says when, not what: "measles outbreak 2026" must not match a norovirus story because both say outbreak and 2026
+  const toks = tokensOf(query).filter((t) => !/^(19|20)\d\d$/.test(t));
   if (!toks.length) return [];
   // share of the search's words in the page address (a page at /tools/rental-roi is a candidate for "rental property calculator roi");
   // the page itself must still plainly cover the search (coversIntent) before anything is treated as served

@@ -1,5 +1,5 @@
 import { profileFor } from "../profiles";
-import { buildLaunchPlan } from "../research";
+import { buildLaunchPlan, inventoryMatches } from "../research";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockedBy } from "../robots";
@@ -55,4 +55,9 @@ test("searches from a different audience are never treated as missing demand, an
   const plan = buildLaunchPlan({ stage: "early data", reason: "x", valuableSections: ["/find-open-mics"], conversion: "sign-up", gscConnected: true, clusters: [{ label: "open mic song ideas", queries: ["open mic song ideas"], intent: "informational", score: 1, level: "low", ourPage: { url: "https://micstage.com/find-open-mics", covers: true }, competitorPages: [] }] });
   assert.ok(plan.internalLinks[0]!.startsWith("the home page links to /find-open-mics"));
   assert.ok(!plan.plan90.at(-1)!.steps.join(" ").includes("passes 300"));
+});
+
+test("a shared year is not a topic match, and other countries' searches are off audience", () => {
+  assert.deepEqual(inventoryMatches(["https://x.com/stories/norovirus-oyster-outbreak-2026-british-columbia"], "measles outbreak 2026 usa"), []);
+  assert.ok(profileFor("iScream Studio")!.offAudience!.test("seo services malaysia"));
 });
