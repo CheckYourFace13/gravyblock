@@ -430,7 +430,7 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
     demand.suggestions = sugg.size;
     const siteQueries = [...q28cur, ...q28prev].map((q) => q.key);
     // platform names ("... reddit") describe where people ask, not what they want; drop them
-    const missing = uncaptured([...sugg.keys()], siteQueries, profile.topicWords).filter((q) => !/\b(reddit|youtube|tiktok|yelp|wikipedia|amazon|facebook|instagram|quora|craigslist)\b/.test(q) && !/\.(com|net|org|io|co|app)\b/.test(q)); // a site name ("calculator.net") is navigation to someone else
+    const missing = uncaptured([...sugg.keys()], siteQueries, profile.topicWords).filter((q) => !profile.offAudience?.test(q) && !/\b(reddit|youtube|tiktok|yelp|wikipedia|amazon|facebook|instagram|quora|craigslist)\b/.test(q) && !/\.(com|net|org|io|co|app)\b/.test(q)); // a site name ("calculator.net") is navigation to someone else
     const groups = new Map<string, string[]>();
     for (const m of missing) {
       const key = tokensOf(m).slice(0, 2).sort().join(" ");

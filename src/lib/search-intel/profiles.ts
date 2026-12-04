@@ -15,6 +15,8 @@ export type SiteProfile = {
   seeds: string[];
   topicWords: string[];
   valuableSections: string[];
+  /** searches that use the right words but come from a different audience: never researched or recommended */
+  offAudience?: RegExp;
   /** how this site should meet new demand with what it already has */
   demandHint?: string;
   seasonal?: Array<{ months: number[]; topic: string }>;
@@ -88,6 +90,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     priorities: ["searches by small business owners trying to get found on Google and Maps", "free tools and the free scan as the first step", "paid subscriptions"],
     valueWords: ["seo", "google", "maps", "business", "profile", "ranking", "audit", "checker", "tool", "local", "free"],
     competitorCandidates: ["https://www.brightlocal.com", "https://whitespark.ca", "https://www.localfalcon.com", "https://www.yext.com"],
+    offAudience: /\bmaps?\b.*\bnot work(ing)?\b/i, // phone app troubleshooting, not a business trying to be found
     demandHint: "Answer it by pointing to the free scan or a focused free tool, so the searcher can act immediately.",
     what: "automated local SEO for small businesses: free visibility scan, then subscription plans",
     audience: "small local business owners trying to get found on Google and maps",
@@ -111,6 +114,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     priorities: ["performers finding an open mic tonight or this week", "city open mic listings", "venues publishing their open mic schedule"],
     valueWords: ["open", "mic", "comedy", "poetry", "tonight", "near", "sign"],
     competitorCandidates: ["https://www.badslava.com", "https://www.openmikes.org"],
+    offAudience: /\b(fortnite|roblox|valorant|minecraft|discord|ps4|ps5|xbox|windows|iphone|headset)\b/i, // microphone settings, not open mic events
     what: "open mic discovery for artists and slot scheduling for venues",
     audience: "comedians, musicians and poets looking for open mics, and venues running them",
     conversions: ["artist sign-up / slot reservation", "venue schedule published"],
@@ -155,6 +159,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     priorities: ["venue and event managers looking for event sales software", "private event booking and BEO workflows", "demo and account sign-ups"],
     valueWords: ["event", "venue", "booking", "beo", "private", "software", "proposal", "catering"],
     competitorCandidates: ["https://tripleseat.com", "https://www.perfectvenue.com", "https://www.eventtemple.com"],
+    offAudience: /\bnear me\b|\bthat host\b|\bwith (a )?private rooms?\b/i, // people hunting for a venue; the site sells to the venue
     what: "event sales software for restaurants, breweries, bars and event spaces: inquiries, proposals, contracts, deposits, BEOs",
     audience: "venue and event managers who sell private events",
     conversions: ["demo or account sign-up"],
@@ -185,6 +190,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     conversions: ["inquiry / contact", "game follows"],
     seeds: ["small business website design and seo", "aeo services", "answer engine optimization agency", "local seo and website package"],
     topicWords: ["website", "design", "seo", "aeo", "agency", "marketing", "automation", "games", "studio"],
+    offAudience: /\bin (india|pakistan|bangladesh|nepal|nigeria)\b/i, // another country's market
     valuableSections: ["/", "/games"],
   },
 };

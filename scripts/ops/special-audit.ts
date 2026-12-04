@@ -102,8 +102,11 @@ async function main() {
 
     const base = siteBase(h.website);
     const title = h.name === "Send Fable" ? "A. SENDFABLE, EMERGENCY PRIORITY" : `C/D. ${h.name}`;
-    const body = L.join("\n");
-    blocks.push(`\n\n######## ${title} (${h.website}) ########\n${base ? `Paths in this section are on ${base}\n` : ""}\n${base ? relativize(body, base) : body}`);
+    // the instruction keeps full addresses so it can be pasted on its own; only the notes around it use paths
+    const at = L.findIndex((l) => l.startsWith("=================== DEVELOPMENT INSTRUCTION"));
+    const notes = L.slice(0, at).join("\n");
+    const instruction = L.slice(at).join("\n");
+    blocks.push(`\n\n######## ${title} (${h.website}) ########\n${base ? `Paths in the notes are on ${base}\n` : ""}\n${base ? relativize(notes, base) : notes}\n${instruction}`);
     names.push(h.name);
   }
 

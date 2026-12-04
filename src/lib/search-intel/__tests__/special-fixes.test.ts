@@ -1,3 +1,5 @@
+import { profileFor } from "../profiles";
+import { buildLaunchPlan } from "../research";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockedBy } from "../robots";
@@ -39,4 +41,18 @@ test("follow-up checkpoints fall due at 7, 28 and 90 days, once each", () => {
   assert.deepEqual(dueCheckpoints(base, at(7), []), [7]);
   assert.deepEqual(dueCheckpoints(base, at(30), [7]), [28]);
   assert.deepEqual(dueCheckpoints(base, at(95), [7, 28, 90]), []);
+});
+
+test("searches from a different audience are never treated as missing demand, and a section page never links to itself", () => {
+  const mic = profileFor("Mic Stage")!.offAudience!;
+  assert.ok(mic.test("how to use open mic on fortnite"));
+  assert.ok(!mic.test("open mic song ideas"));
+  const venue = profileFor("Venue Sprocket")!.offAudience!;
+  assert.ok(venue.test("breweries for private events near me"));
+  assert.ok(!venue.test("brewery private event booking software"));
+  assert.ok(profileFor("GravyBlock")!.offAudience!.test("why does my google maps not work"));
+  assert.ok(!profileFor("GravyBlock")!.offAudience!.test("why is my business not showing on google maps"));
+  const plan = buildLaunchPlan({ stage: "early data", reason: "x", valuableSections: ["/find-open-mics"], conversion: "sign-up", gscConnected: true, clusters: [{ label: "open mic song ideas", queries: ["open mic song ideas"], intent: "informational", score: 1, level: "low", ourPage: { url: "https://micstage.com/find-open-mics", covers: true }, competitorPages: [] }] });
+  assert.ok(plan.internalLinks[0]!.startsWith("the home page links to /find-open-mics"));
+  assert.ok(!plan.plan90.at(-1)!.steps.join(" ").includes("passes 300"));
 });

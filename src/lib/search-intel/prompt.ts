@@ -251,7 +251,7 @@ export function buildPrompt(intel: SiteIntel, improvements: Improvement[], done:
   }
   const launch = intel.deep?.launch;
   if (launch) {
-    lines.push(`LAUNCH-STAGE SEARCH PLAN (${launch.stage}: ${launch.reason})`);
+    lines.push(`${launch.stage === "launch" ? "LAUNCH-STAGE SEARCH PLAN" : "SEARCH GROWTH PLAN"} (${launch.reason})`);
     lines.push("Search clusters, strongest observable demand first (public autocomplete proves people type them, not how many):");
     for (const c of launch.clusters.slice(0, 6)) lines.push(`- "${c.label}" (${c.intent}, demand ${c.score}/5): ${c.action}${c.ourPage ? ` (${pathOf(c.ourPage.url)})` : ` under ${c.section}`}.`);
     if (launch.internalLinks.length) lines.push("Internal links:", list(launch.internalLinks.slice(0, 5), ""));

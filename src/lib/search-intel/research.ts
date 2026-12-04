@@ -230,7 +230,9 @@ export function buildLaunchPlan(i: { stage: SearchStage; reason: string; cluster
   const byPage = new Map<string, (typeof clusters)[number][]>();
   for (const c of clusters.filter((x) => x.ourPage)) (byPage.get(pathOfUrl(c.ourPage!.url)) ?? byPage.set(pathOfUrl(c.ourPage!.url), []).get(pathOfUrl(c.ourPage!.url))!).push(c);
   for (const [page, cs] of [...byPage.entries()].slice(0, 6)) {
-    const hub = cs[0]!.section === "/" ? "the home page" : cs[0]!.section;
+    // a section's own index page gets its link from the home page: never "/x links to /x"
+    const hub = cs[0]!.section === "/" || cs[0]!.section === page ? "the home page" : cs[0]!.section;
+    if (page === "/") continue;
     internalLinks.push(`${hub} links to ${page} with descriptive anchor text such as "${cs[0]!.label}"${cs.length > 1 ? ` (the page also serves ${cs.slice(1).map((x) => `"${x.label}"`).join(", ")})` : ""}; that page links on to ${i.conversion}.`);
   }
   if (clusters.some((c) => !c.ourPage)) internalLinks.push("Every new page is linked from its hub section and from the home page or main navigation where it fits, never left orphaned.");
@@ -254,7 +256,7 @@ export function buildLaunchPlan(i: { stage: SearchStage; reason: string; cluster
       window: "Days 46 to 90",
       steps: [
         "Earn first mentions: legitimate listings, directories and partner pages relevant to the audience (owner-approved; unsolicited outreach stays paused).",
-        "Read Search Console weekly per cluster. Once the site passes 300 impressions in 28 days, GravyBlock switches to data-driven optimisation automatically.",
+        i.stage === "launch" ? "Read Search Console weekly per cluster. Once the site passes 300 impressions in 28 days, GravyBlock switches to data-driven optimisation automatically." : "Read Search Console weekly per cluster and move effort to the searches that start earning impressions.",
       ],
     },
   ];
