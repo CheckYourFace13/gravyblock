@@ -84,10 +84,13 @@ export async function fetchDetail(url: string, observedAt: string): Promise<Page
   return pageDetail(r.body, r.finalUrl, r.status, r.headers.get("x-robots-tag"), observedAt);
 }
 
+/** "alternative" and "alternatives" are one word when matching a search to a page (kept local so recorded recommendation identities do not change). */
+const words = (t: string) => tokensOf(t).map((w) => w.replace(/e$/, ""));
+
 /** The site's own pages whose address best matches a search (most of its meaningful words in the path), best first. */
 export function inventoryMatches(urls: string[], query: string, max = 3, min = 0.5): string[] {
   // a year says when, not what: "measles outbreak 2026" must not match a norovirus story because both say outbreak and 2026
-  const toks = tokensOf(query).filter((t) => !/^(19|20)\d\d$/.test(t));
+  const toks = words(query).filter((t) => !/^(19|20)\d\d$/.test(t));
   if (!toks.length) return [];
   // share of the search's words in the page address (a page at /tools/rental-roi is a candidate for "rental property calculator roi");
   // the page itself must still plainly cover the search (coversIntent) before anything is treated as served
@@ -98,12 +101,12 @@ export function inventoryMatches(urls: string[], query: string, max = 3, min = 0
     } catch {
       return 0;
     }
-    const hay = new Set(tokensOf(path.replace(/[/_-]+/g, " ")));
+    const hay = new Set(words(path.replace(/[/_-]+/g, " ")));
     const hits = toks.filter((t) => hay.has(t)).length;
     // under a section, the page's own name must carry the match: /drink/hemingway-special is not a page about "drink specials" because it sits under /drink
     const segments = path.split("/").filter(Boolean);
     if (segments.length > 1 && toks.length > 1) {
-      const leaf = tokensOf(segments.at(-1)!.replace(/[_-]+/g, " "));
+      const leaf = words(segments.at(-1)!.replace(/[_-]+/g, " "));
       const own = leaf.filter((t) => toks.includes(t)).length;
       if (own < 2 && own < leaf.length) return 0;
     }
@@ -124,9 +127,9 @@ export function inventoryMatches(urls: string[], query: string, max = 3, min = 0
  * or its text contains the whole phrase (three words or more). A page that merely mentions one word does not count.
  */
 export function coversIntent(p: Pick<PageDetail, "title" | "h1" | "headings" | "text">, queries: string[]): { covered: boolean; by: string | null } {
-  const head = new Set(tokensOf([p.title, p.h1, ...p.headings].join(" ")));
+  const head = new Set(words([p.title, p.h1, ...p.headings].join(" ")));
   for (const q of queries) {
-    const t = tokensOf(q);
+    const t = words(q);
     if (t.length >= 2 && t.filter((w) => head.has(w)).length / t.length >= 0.75) return { covered: true, by: `title or headings cover "${q}"` };
     const phrase = normPhrase(q);
     if (phrase.split(" ").length >= 3 && p.text.includes(phrase)) return { covered: true, by: `the page text contains "${q}"` };

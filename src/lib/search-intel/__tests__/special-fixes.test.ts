@@ -1,5 +1,5 @@
 import { profileFor } from "../profiles";
-import { buildLaunchPlan, inventoryMatches } from "../research";
+import { buildLaunchPlan, coversIntent, inventoryMatches } from "../research";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockedBy } from "../robots";
@@ -66,4 +66,9 @@ test("a section name alone does not make an item page match a search", () => {
   assert.deepEqual(inventoryMatches(["https://x.com/drink/hemingway-special"], "drink specials today"), []);
   assert.deepEqual(inventoryMatches(["https://x.com/tools/rental-roi"], "rental property calculator roi"), ["https://x.com/tools/rental-roi"]);
   assert.deepEqual(inventoryMatches(["https://x.com/docs/billable-hours"], "billable hours tracker"), ["https://x.com/docs/billable-hours"]);
+});
+
+test("a plural search finds the page that already serves it, so no duplicate page is proposed", () => {
+  assert.deepEqual(inventoryMatches(["https://sendfable.com/mailchimp-alternative"], "alternatives to mailchimp"), ["https://sendfable.com/mailchimp-alternative"]);
+  assert.ok(coversIntent({ title: "Mailchimp alternative for small businesses", h1: "", headings: [], text: "" }, ["alternatives to mailchimp"]).covered);
 });
