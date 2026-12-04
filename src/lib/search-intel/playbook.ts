@@ -115,7 +115,13 @@ export function strategyFor(intel: SiteIntel, queue: Rec[]): Strategy {
   };
   if (t) {
     for (const r of t.pages.filter((x) => x.clicks >= 3 && (x.clicks > x.prevClicks || x.impressions >= x.prevImpressions * 1.3)).sort((a, b) => b.clicks - a.clicks).slice(0, 2))
-      s.lean.push({ what: `Expand and promote ${pathOf(r.key)}: ${r.prevClicks} to ${r.clicks} clicks, ${r.prevImpressions} to ${r.impressions} impressions (28d).`, why: `Google data: it already earns visits and its demand is growing; improving what works is the surest source of more.${refFor(r.key)}` });
+    {
+      const fading = r.w7 && r.w7.prevClicks >= 5 && r.w7.clicks < r.w7.prevClicks * 0.5;
+      s.lean.push({
+        what: `${fading ? "Use while it lasts" : "Expand and promote"} ${pathOf(r.key)}: ${r.prevClicks} to ${r.clicks} clicks, ${r.prevImpressions} to ${r.impressions} impressions (28d)${fading ? `, but the latest 7 days fell to ${r.w7!.clicks} clicks from ${r.w7!.prevClicks}` : ""}.`,
+        why: `${fading ? "Google data: a seasonal or news peak that is passing. Keep the page intact and link from it to what is next in season instead of investing in more of the same now." : "Google data: it already earns visits and its demand is growing; improving what works is the surest source of more."}${refFor(r.key)}`,
+      });
+    }
     for (const r of t.pages.filter((x) => x.clicks < 3 && x.impressions >= 50 && x.impressions >= Math.max(1, x.prevImpressions) * 3 && x.position !== null && x.position <= 35).sort((a, b) => b.impressions - a.impressions).slice(0, 2))
       s.lean.push({ what: `Rising page ${pathOf(r.key)}: ${r.prevImpressions} to ${r.impressions} impressions, ${r.clicks} clicks, position ${pos(r.position)} (28d).`, why: `Google data (confidence ${confidenceFor(r.impressions)}): Google has started showing it much more; make it the best answer and link to it while that lasts.${refFor(r.key)}` });
     for (const r of t.strikeOne.filter((x) => rel(x.key) && x.impressions >= 20).slice(0, 2))
@@ -290,6 +296,7 @@ export function evidenceLines(imp: Improvement, intel: SiteIntel, recorded = tru
       L.push(row ? `  search ${qLine(row, t)}` : `  search "${q}": Google returns no impressions for this site (this is the gap; demand is inferred, not measured)`);
     }
   }
+  if (!t) L.push("Google Search Console: no stored data for this site yet (unavailable, not zero).");
   if (!recorded) L.push("Evidence recorded on the request and its instruction: section F, same ID.");
   else if (imp.evidence.length) L.push("Evidence recorded on the request:", ...imp.evidence.slice(0, 6).map((e) => `  ${e}`));
   return L;
