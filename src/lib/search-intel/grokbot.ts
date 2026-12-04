@@ -10,6 +10,9 @@
  *  - House accounts only. Daily cap, retry with backoff, delivery log, a pause switch, and failures are reported in the Friday owner email.
  *  - Nothing that looks like a credential is sent, and email addresses and phone numbers are removed from the text.
  */
+import { evidenceLines, measureLines, strategyFor, strategyLines } from "./playbook";
+import { passRule } from "./lifecycle";
+import type { RecRecord } from "./recommendations";
 import { REPORTING_NOTE, statusAddress } from "./lifecycle";
 import { currentHandoffs, loadHandoffMarks, repeatOf } from "./handoff";
 import { loadQueue } from "./recommendations";
@@ -111,6 +114,8 @@ export type EmailInput = {
   improvement: Improvement;
   intel: SiteIntel;
   now: Date;
+  /** the site's records, for what is verified and tracked */
+  queue?: RecRecord[];
 };
 
 /** The complete message: everything GrokBot, or the site's developer, needs, plus ONE copy-ready instruction for this recommendation alone. */
@@ -134,6 +139,13 @@ export function buildGrokbotEmail(i: EmailInput): { subject: string; text: strin
   L.push("", "COMPETITOR REFERENCES (public pages GravyBlock read; research only, never copy their text, images or design)", imp.competitorUrls.length ? bullets(imp.competitorUrls) : `- none verified for this item (competitors last observed ${i.intel.competitors.observedAt.slice(0, 10)})`);
   L.push("", "SPECIFIC IMPROVEMENTS TO MAKE", bullets(imp.actions));
   L.push("", "ACCEPTANCE FOR THIS ITEM", bullets(imp.acceptance));
+  if (i.kind !== "test") {
+    const s = strategyFor(i.intel, i.queue ?? []);
+    L.push("", "SEARCH EVIDENCE BY PAGE AND SEARCH", bullets(evidenceLines({ ...imp, evidence: [] }, i.intel).map((x) => x.trim())));
+    L.push("", "LIVE VERIFICATION (GravyBlock reads the live site; a report or commit alone does not close this)", bullets(passRule(imp)));
+    L.push("", "MEASUREMENT", bullets(measureLines(imp, i.intel)));
+    L.push("", "WHERE THIS SITS IN THE SITE'S PLAYBOOK (context, not extra tasks)", ...strategyLines({ lean: s.lean.slice(0, 2), protect: s.protect.slice(0, 3), fix: [], build: [], stop: s.stop.slice(0, 3) }).filter((x) => !/^(FIX|BUILD)/.test(x) && !/^  - No (evidenced|unmet)/.test(x)));
+  }
   L.push("", "EXISTING FEATURES AND PROTECTIONS TO PRESERVE", bullets(i.intel.topPages.slice(0, 8).map((p) => `${p.page} (${p.clicks} clicks, ${p.impressions} impressions in the latest 28 days)`)));
   L.push("- All existing routes, canonical tags, structured data, analytics tags and every signup, booking, search or checkout path.", "- GravyBlock never edits this site, its repository or its deployment. Only this site's own developer makes changes.");
   L.push("", "=================== COPY-READY DEVELOPMENT INSTRUCTION (Claude / Cursor / GrokBot): copy everything between the lines ===================", instruction, "=================== END OF INSTRUCTION ===================");
@@ -277,7 +289,7 @@ export async function processGrokbotQueue(now = new Date(), opts: { send?: SendF
     const intel = await reportIntel(d.business_id);
     if (!intel) { await db.execute(sql`update grokbot_deliveries set status = 'pending', attempts = attempts - 1, last_error = 'waiting for the first weekly report data', next_attempt_at = now() + interval '1 hour', updated_at = now() where id = ${d.id}::uuid`); continue; }
     const ref = `SR-${rec.fingerprint.slice(0, 6).toUpperCase()}`;
-    const email = buildGrokbotEmail({ site: { name: rec.name, website: rec.website, businessId: d.business_id }, ref, occurrence: Number(d.occurrence), kind: d.kind as "new" | "reopened", improvement: rec.improvement, intel, now });
+    const email = buildGrokbotEmail({ site: { name: rec.name, website: rec.website, businessId: d.business_id }, ref, occurrence: Number(d.occurrence), kind: d.kind as "new" | "reopened", improvement: rec.improvement, intel, now, queue });
     if (containsSensitive(email.text)) { await suppress("content looked like it contained a credential, so it was not sent"); continue; }
     const r = await send({ to: cfg.to, from: cfg.from, subject: email.subject, text: email.text, html: email.html, idempotencyKey: d.idempotency_key });
     if (r.ok) {

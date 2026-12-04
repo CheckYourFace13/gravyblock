@@ -3,6 +3,8 @@
  * discovered for the site, and the competitors' own public pages. No site is written to. Per-site data stays per-site: every query is scoped to the one
  * businessId, and the report is only built for a house account unless customer reports are explicitly enabled later (see searchIntelEligible).
  */
+import { searchConversions } from "./conversions";
+import { buildTables } from "./tables";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { getFreshAccessToken, getGoogleConnection } from "@/lib/integrations/google-oauth";
@@ -271,6 +273,7 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
   let appearances: Split[] = [];
   let surfaces: NonNullable<DeepIntel["surfaces"]> = [];
   let queries90: DeepIntel["queries90"] = null;
+  let tables: DeepIntel["tables"];
   let seasonal: DeepIntel["seasonalAhead"] = null;
   if (!token || !property) {
     dataQualityNotes.push("Search Console is not connected for this site, so no search data is available.");
@@ -323,11 +326,13 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
     // every search surface (web, image, video, news tab, Discover, Google News, Lens/Circle to Search) against the previous 28 days,
     // 90-day query movement, and the queries that earned impressions in the coming 8 weeks LAST year (Search Console keeps 16 months).
     const surfaceTypes = ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"] as const;
-    const [brandCur, appear, q90c, q90p, lastYear, ...surf] = await Promise.all([
+    const [brandCur, appear, q90c, q90p, p90c, p90p, lastYear, ...surf] = await Promise.all([
       gscQuery(token, property, win(28, 0), ["brandedClassification"], { rowLimit: 10 }),
       gscQuery(token, property, win(28, 0), ["searchAppearance"], { rowLimit: 50 }),
       gscQuery(token, property, win(90, 0), ["query"], { rowLimit: 5000 }),
       gscQuery(token, property, win(90, 90), ["query"], { rowLimit: 5000 }),
+      gscQuery(token, property, win(90, 0), ["page"], { rowLimit: 2000 }),
+      gscQuery(token, property, win(90, 90), ["page"], { rowLimit: 2000 }),
       gscQuery(token, property, { start: addDays(endDay, -364 + 1), end: addDays(endDay, -364 + 56) }, ["query", "page"], { rowLimit: 5000 }),
       ...surfaceTypes.flatMap((t) => [gscQuery(token, property, win(28, 0), [], { searchType: t }), gscQuery(token, property, win(28, 28), [], { searchType: t })]),
     ]);
@@ -341,7 +346,11 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
       const p = surf[n * 2 + 1]?.[0];
       return { key: t, clicks: Math.round(c?.clicks ?? 0), impressions: Math.round(c?.impressions ?? 0), ctr: c?.impressions ? (c.clicks ?? 0) / c.impressions : 0, position: Number((c?.position ?? 0).toFixed(1)), clicksPrev: Math.round(p?.clicks ?? 0), impressionsPrev: Math.round(p?.impressions ?? 0) };
     }).filter((x) => x.impressions + x.impressionsPrev > 0);
-    if (q90c && q90p) queries90 = { window: win(90, 0), ...impressionMovers(toQ(q90c), toQ(q90p)) };
+    // a 90-day comparison needs history reaching back over the earlier window; without it, nothing is compared
+    const valid90 = daily[0]!.day <= addDays(endDay, -165);
+    if (q90c && q90p && valid90) queries90 = { window: win(90, 0), ...impressionMovers(toQ(q90c), toQ(q90p)) };
+    const q = (r: typeof q7c) => (r ? toQ(r) : null);
+    if (q28c) tables = buildTables({ windows: { d7: win(7, 0), d28: win(28, 0), d90: win(90, 0) }, valid90, q7: [q(q7c), q(q7p)], q28: [q(q28c), q(q28p)], q90: [q(q90c), q(q90p)], p7: [q(p7c), q(p7p)], p28: [q(p28c), q(p28p)], p90: [q(p90c), q(p90p)], rows });
     if (lastYear) {
       const ly: QP[] = lastYear.filter((r) => r.keys?.[0] && r.keys?.[1]).map((r) => ({ query: r.keys![0]!, page: r.keys![1]!, clicks: Math.round(r.clicks ?? 0), impressions: Math.round(r.impressions ?? 0), position: r.position ?? 0 }));
       const w = { start: addDays(endDay, -364 + 1), end: addDays(endDay, -364 + 56) };
@@ -557,6 +566,8 @@ export async function gatherSearchIntel(businessId: string, now = new Date(), op
     appearances,
     surfaces,
     queries90,
+    tables,
+    conversions: await searchConversions(biz.name, biz.account_type, now).catch(() => null),
     seasonalAhead: seasonal,
     templateLosses: templateLosses(sectionStats(p28cur, p28prev, 20)),
     coverage,

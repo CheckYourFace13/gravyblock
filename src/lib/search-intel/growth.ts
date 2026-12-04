@@ -338,8 +338,11 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
   }
 
   // 6. Searches that appeared this window (or keep gaining over 90 days) with real impressions: early demand worth meeting while it is new.
-  const gaining = (deep.queries90?.gaining ?? []).map((g) => ({ key: g.key, clicks: g.clicksCur, impressions: g.imprCur, position: g.posCur ?? 0, prev: g.imprPrev }));
-  const fresh = [...deep.emerging.map((e) => ({ ...e, prev: 0 })), ...gaining.filter((g) => !deep.emerging.some((e) => e.key === g.key))].filter((x) => x.impressions >= 50);
+  // a 90-day gain counts only while the search still shows up in the latest 28 days, and its figures are always labelled with their own 90-day window
+  const stillSeen = (q: string) => (deep.tables?.queries.find((r) => r.key === q)?.impressions ?? 0) >= 10;
+  const w90 = deep.queries90 ? `${deep.queries90.window.start} to ${deep.queries90.window.end}` : "";
+  const gaining = (deep.queries90?.gaining ?? []).filter((g) => stillSeen(g.key)).map((g) => ({ key: g.key, clicks: g.clicksCur, impressions: g.imprCur, position: g.posCur ?? 0, prev: g.imprPrev, long: true }));
+  const fresh = [...deep.emerging.map((e) => ({ ...e, prev: 0, long: false })), ...gaining.filter((g) => !deep.emerging.some((e) => e.key === g.key))].filter((x) => x.impressions >= 50);
   // only searches on the site's topic or landing on its money sections; many impressions on page one with no clicks at all means searchers want something
   // else (often another company's brand), so it is not an opportunity however big
   const freshOk = fresh.filter((q) => {
@@ -356,7 +359,7 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
         kind: "low_ctr", category: "CTR optimization", issue: `zero_click:${q.key}`, identityUrls: [page],
         title: `Searchers see ${pathOf(page)} for "${q.key}" but never click: make the result show what they want`,
         urls: [page],
-        evidence: [`"${q.key}": ${q.impressions} impressions at position ${q.position.toFixed(1)} with 0 clicks (${q.prev === 0 ? `new in ${w28}` : `latest 90 days, was ${q.prev}`}), shown for ${pathOf(page)}.`],
+        evidence: [`"${q.key}": ${q.impressions} impressions at position ${q.position.toFixed(1)} with 0 clicks (${q.long ? `90 days ${w90}, ${q.prev} in the 90 days before` : `new in ${w28}`}), shown for ${pathOf(page)}.`],
         competitorUrls: [],
         actions: [
           `Put what this searcher wants in the result itself: name it in ${pathOf(page)}'s title and description${profile?.priorities?.[0] ? ` (for this site: ${profile.priorities[0]})` : ""}, using the page's own verified facts. If the page cannot answer it, leave it and say so.`,
@@ -379,7 +382,7 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
       kind: "topic_ranking", category: "ranking improvement", issue: `emerging:${q.key}`, identityUrls: page ? [page] : [],
       title: `Meet the growing "${q.key}" searches while they are new`,
       urls: page ? [page] : [],
-      evidence: [q.prev === 0 ? `"${q.key}" had no impressions in the 28 days before and ${q.impressions} in the latest 28 days (${w28}) at position ${q.position.toFixed(1)}${page ? `, shown for ${pathOf(page)}` : ""}.` : `"${q.key}" grew from ${q.prev} to ${q.impressions} impressions comparing the latest 90 days with the 90 before, at position ${q.position.toFixed(1)}${page ? `, shown for ${pathOf(page)}` : ""}.`],
+      evidence: [!q.long ? `"${q.key}" had no impressions in the 28 days before and ${q.impressions} in the latest 28 days (${w28}) at position ${q.position.toFixed(1)}${page ? `, shown for ${pathOf(page)}` : ""}.` : `"${q.key}" grew from ${q.prev} to ${q.impressions} impressions comparing the 90 days ${w90} with the 90 before, at position ${q.position.toFixed(1)}${page ? `, shown for ${pathOf(page)}` : ""}.`],
       competitorUrls: [],
       actions: [page ? `Check that ${pathOf(page)} genuinely serves this search; if it does, say so plainly in its title, first heading and opening; if not, point the searcher to the page that does.` : "Find the page that best serves this search and make that explicit in its title and opening."],
       acceptance: ["The page matching this search names it plainly and answers it in the first screen."],

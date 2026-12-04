@@ -31,6 +31,8 @@ export type SiteProfile = {
   competitorCandidates?: string[];
   /** the site does not run display ads: never recommend AdSense, ad placements or ad-driven monetization */
   noDisplayAds?: boolean;
+  /** things the product or the site's own rules rule out: listed under STOP / AVOID */
+  never?: string[];
 };
 
 export const SITE_PROFILES: Record<string, SiteProfile> = {
@@ -94,6 +96,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     demandHint: "Answer it by pointing to the free scan or a focused free tool, so the searcher can act immediately.",
     what: "automated local SEO for small businesses: free visibility scan, then subscription plans",
     audience: "small local business owners trying to get found on Google and maps",
+    never: ["No ranking, traffic or revenue guarantees; unsolicited cold outreach stays paused."],
     conversions: ["free scan completed", "subscription started"],
     seeds: ["free local seo audit", "google business profile checker", "how to rank higher on google maps", "local seo tool for small business", "local seo checklist", "why is my business not showing on google maps"],
     topicWords: ["seo", "local", "google", "business", "profile", "maps", "ranking", "audit", "citations", "citation", "reviews", "checker"],
@@ -151,6 +154,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     competitorCandidates: ["https://www.mailerlite.com", "https://www.sender.net", "https://www.moosend.com"],
     what: "simple email marketing for small businesses without paying for CRM features",
     audience: "small business owners sending newsletters and promotions",
+    never: ["Claim only features SendFable really has; competitor prices only when dated and linked to the source."],
     conversions: ["account sign-up"],
     seeds: ["email marketing for small business", "cheap email marketing", "mailchimp alternative for small business", "email newsletter for real estate", "simple email marketing tool"],
     topicWords: ["email", "newsletter", "marketing", "campaign", "subscribers", "list", "smtp", "mailchimp"],
@@ -182,6 +186,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     competitorCandidates: ["https://www.getharvest.com", "https://toggl.com", "https://clockify.me", "https://www.timecamp.com", "https://everhour.com"],
     demandHint: "Answer it with what HourLantern verifiably does today (timer, dated rates, budgets, reports, invoices, imports, no surveillance) or with a genuinely useful free calculator; never claim integrations or payments that are not live. Competitor names belong only on the compare, alternatives and switch pages (the site's own rule).",
     noDisplayAds: true,
+    never: ["Never claim integrations, live payments or live email that the invitation beta does not have."],
     offAudience: /\b(etfs?|funds?|stocks?|shares|crops?|combine)\b/i, // Harvest the investment or farm word, not the time tracker
   },
   "iScream Studio": {

@@ -9,6 +9,9 @@
  *   and nothing here changes a recommendation's status. GravyBlock keeps verifying completed work read-only.
  * - House accounts only. No site is written to.
  */
+import { actionLines, rankActions, lockedNotes, scoreAction, strategyFor, strategyLines, visitorLines } from "./playbook";
+import { FIRST_SITE } from "./handoff-state";
+import { PRIORITY_EXIT_CLICKS_28 } from "./priority-section";
 import { loadSignals, observedAfterSending, passRule, stagesOf, type DevSignal } from "./lifecycle";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
@@ -152,24 +155,24 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   if (limits.length) L.push(`- Data limits: ${limits.join(" ")}`);
 
   // B
-  const unresolved = unresolvedImprovements(i.queue, i.now, 5, i.week);
+  const unresolved = unresolvedImprovements(i.queue, i.now, 50, i.week);
   const handed: Handed = i.handed ?? new Map();
-  const split = splitRequests(unresolvedImprovements(i.queue, i.now, 50, i.week), i.queue, handed);
-  const fresh = split.fresh.slice(0, 5);
+  const split = splitRequests(unresolved, i.queue, handed);
   const standingRefs = new Map(split.standing.map((x) => [x.ref, x]));
-  L.push("", `B. BIGGEST SEARCH OPPORTUNITIES (${unresolved.length}, ranked by likely business impact: realistic extra visitors x likelihood x business value / effort)`);
-  if (!unresolved.length) L.push("- None with enough evidence this week. The instruction below asks for validation instead of inventing work.");
-  unresolved.forEach((u, n) => {
-    L.push(`${n + 1}. [${u.ref}] ${u.title}`);
-    L.push(`   ${(u.category ?? u.kind.replace(/_/g, " ")).toUpperCase()}${u.horizon ? ` | ${u.horizon}` : ""}${u.confidence ? ` | confidence ${u.confidence}` : ""}${u.scope && u.scope !== "page" ? ` | affects the whole ${u.scope}` : ""}`);
-    if (u.why) L.push(`   Why it brings more visitors: ${u.why}`);
-    if (u.evidence[0]) L.push(`   Evidence: ${u.evidence[0]}`);
-    L.push(`   Expected benefit: ${u.potentialClicks28 > 0 ? `up to about ${u.potentialClicks28} more Google clicks per 28 days (an estimate from impressions and typical click rates, not a forecast)` : "size unknown: no free source gives search volume, so no number is claimed"}`);
-    const id = i.queue.find((q) => q.ref === u.ref)?.id ?? "";
-    const earlier = standingRefs.get(u.ref ?? "");
-    const sentAt = i.sent.get(id) ?? earlier?.requestedAt;
-    if (sentAt) L.push(`   Already sent to GrokBot on ${sentAt.slice(0, 10)}${earlier?.coveredBy ? ` under ${earlier.coveredBy}` : ""}: this is the same request, not a new one.`);
+  // ranked actions are existing records: this week's open work and work already requested, never one another listed request covers
+  const current = new Set(unresolved.map((u) => u.ref));
+  const candidates = i.queue.filter((r) => current.has(r.ref) || handed.has(r.id));
+  const covered = new Set(split.standing.filter((x) => x.coveredBy).map((x) => x.ref));
+  const priorityNow = i.report.name === FIRST_SITE && (d.w28?.cur.clicks ?? 0) < PRIORITY_EXIT_CLICKS_28;
+  const ranked = rankActions(candidates, d, priorityNow ? 5 : 3, covered);
+  const rankedRefs = new Set(ranked.map((a) => a.rec.ref));
+  const requestedIds = new Set(handed.keys());
+  const picked = [...ranked.map((a) => split.fresh.find((u) => u.ref === a.rec.ref)).filter((u): u is NonNullable<typeof u> => Boolean(u)), ...split.fresh.filter((u) => !rankedRefs.has(u.ref ?? ""))].slice(0, 5);
+  const fresh = picked.map((u) => {
+    const notes = lockedNotes(u, u.ref ?? "", i.queue, requestedIds);
+    return notes.length ? { ...u, actions: [...u.actions, ...notes] } : u;
   });
+  L.push("", "B. WHAT ALREADY BRINGS VISITORS (Google Search Console; actual numbers)", ...visitorLines(d));
 
   // C
   L.push("", `C. MISSING SEARCH DEMAND (${deep?.demand.source ?? "public autocomplete"}, checked ${deep?.demand.checkedAt.slice(0, 10) ?? "n/a"}; proves people type these, not how many)`);
@@ -203,11 +206,14 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   if (deep?.partners?.length) L.push(`- Listing and partnership prospects already qualified (owner action only; unsolicited outreach stays paused): ${deep.partners.slice(0, 3).map((p) => `${p.name} ${p.url} (found ${p.foundAt})`).join("; ")}.`);
 
   // E
-  L.push("", "E. RECOMMENDED ACTIONS (what to improve, build, consolidate or promote)");
-  const verb = (u: (typeof unresolved)[number]) =>
-    u.kind === "cannibalization" ? "CONSOLIDATE" : u.kind === "indexing" || u.kind === "template_loss" ? "FIX" : u.kind === "new_demand" && /^Capture/.test(u.title) ? "BUILD" : u.kind === "conversion" ? "CONVERT" : "IMPROVE";
-  if (!unresolved.length) L.push("- Validate the site's top intents (see the instruction) before any new work.");
-  unresolved.forEach((u) => L.push(standingRefs.has(u.ref ?? "") ? `- TRACKING [${u.ref}]: already requested, no new request.` : `- ${verb(u)} [${u.ref}]: ${u.actions[0] ?? u.title}`));
+  L.push("", "E. STRATEGY: WHAT TO GROW, PROTECT, FIX, BUILD AND STOP", ...strategyLines(strategyFor(d, i.queue)));
+  if (priorityNow) L.push(`${FIRST_SITE.toUpperCase()} IS THE PORTFOLIO PRIORITY until it reaches ${PRIORITY_EXIT_CLICKS_28} Google clicks in 28 days (now ${d.w28?.cur.clicks ?? "unknown"}).`);
+  L.push("", `E2. RANKED ACTIONS (${ranked.length}), best first. Each entry is the complete hand-off: to implement an existing request, give the developer its whole entry.`);
+  if (!ranked.length) L.push("- Validate the site's top intents (see the instruction) before any new work.");
+  ranked.forEach((a, n) => {
+    const x = standingRefs.get(a.rec.ref);
+    L.push(...actionLines(a, n + 1, d, i.queue, handed.get(a.rec.id) ?? x?.requestedAt ?? null, lockedNotes(a.rec.improvement, a.rec.ref, i.queue, requestedIds)), "");
+  });
   if (deep?.partners?.length) L.push("- PROMOTE: list the site on the qualified listing pages above where the owner judges it appropriate; GravyBlock's off-site promotion continues for permitted channels only.");
 
   // F
@@ -221,9 +227,11 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
       const r = i.queue.find((q) => q.ref === x.ref);
       const seen = r ? observedAfterSending(stagesOf(r, x.requestedAt, i.signals?.get(r.id) ?? [])) : "";
       L.push(`- [${x.ref}] ${x.title} (requested ${x.requestedAt.slice(0, 10)}${x.coveredBy ? ` as part of ${x.coveredBy}` : ""}; ${seen ? `${seen}; ` : ""}${liveNote(i.live?.get(r?.id ?? ""))})`);
-      if (r && !x.coveredBy) for (const rule of passRule(r.improvement)) L.push(`    passes when: ${rule}`);
+      if (r && !x.coveredBy && !rankedRefs.has(r.ref)) for (const rule of passRule(r.improvement)) L.push(`    passes when: ${rule}`);
     }
   }
+  const withdrawn = i.queue.filter((r) => r.status === "dismissed" && r.improvement.withdrawn && (!i.previousAuditAt || (r.dismissedAt ?? i.now) > i.previousAuditAt));
+  if (withdrawn.length) L.push("", "WITHDRAWN REQUESTS (do not work on these; if already started, report it under the same ID)", ...withdrawn.map((r) => `- [${r.ref}] ${r.title}. Reason: ${r.improvement.withdrawn}`));
   L.push("=================== END OF INSTRUCTION ===================");
 
   // G
@@ -247,8 +255,7 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   }
 
   // H
-  L.push("", "H. CONFIDENCE AND MEASUREMENT");
-  unresolved.forEach((u) => L.push(`- [${u.ref}] confidence ${u.confidence ?? "not rated"}. ${u.uncertainty ? `Uncertain: ${u.uncertainty} ` : ""}Measured by: ${(u.measure ?? "the affected pages' Google clicks over 28 days before and after").replace(/\.$/, "")}.`));
+  L.push("", "H. CONFIDENCE AND MEASUREMENT (per action above)");
   L.push("- A deployed change is confirmed by a read-only check of the live page; a traffic result is reported only after 28 days of data and is never claimed as caused by the change.");
   // I
   L.push("", "I. ACTIONS, VERIFIED PLACEMENTS AND BLOCKERS (completed work only; drafts, queued and unapproved items are never counted as published)");
@@ -291,6 +298,17 @@ export function siteBase(website: string | null): string | null {
 export function relativize(text: string, base: string): string {
   const host = base.replace(/^https?:\/\//, "").replace(/[.]/g, "\\.");
   return text.replace(new RegExp(`https?://(?:www\\.)?${host}(?![\\w.-])(/[^\\s"')<>]*)?`, "gi"), (_m, path?: string) => path || "/");
+}
+
+/** Shortens the site's own URLs in the notes only: a copy-ready instruction, affected-URL lines and headers keep full addresses, so nothing a developer needs is lost. */
+export function relativizeNotes(text: string, base: string): string {
+  let inside = false;
+  return text.split("\n").map((line) => {
+    if (line.includes("COMPLETE DEVELOPMENT INSTRUCTION")) inside = true;
+    const keep = inside || /^\s{3,}- https?:\/\/\S+$/.test(line) || /^(GRAVYBLOCK WEEKLY GROWTH AUDIT:|\s+Website: )/.test(line);
+    if (line.includes("END OF INSTRUCTION")) inside = false;
+    return keep ? line : relativize(line, base);
+  }).join("\n");
 }
 
 type Delivery = { id: string; status: string; attempts: number };
@@ -355,7 +373,8 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
   const houses = await listHouseAccounts();
   const reports = await loadReports(week);
   
-  const ordered = houses.map((h) => reports.find((r) => r.businessId === h.id)).filter((r): r is StoredReport => !!r);
+  // the portfolio priority site is first, so it is in part 1
+  const ordered = houses.map((h) => reports.find((r) => r.businessId === h.id)).filter((r): r is StoredReport => !!r).sort((a, b) => Number(b.name === FIRST_SITE) - Number(a.name === FIRST_SITE));
   const [prevAudit] = rowsOf<{ at: string | null }>(await db.execute(sql`select max(sent_at) at from grokbot_deliveries where kind = 'weekly_audit' and status = 'sent' and idempotency_key not like ${`${ownPrefix}:%`}`));
   const previousAuditAt = prevAudit?.at ? new Date(prevAudit.at) : null;
   // requests are counted as of this audit's first part, so every part of one week is composed from the same picture
@@ -381,15 +400,16 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
     const handed = currentHandoffs(queue, await loadHandoffMarks(report.businessId, asOf));
     const progress = await progressSection(report.businessId).catch(() => "");
     const live = await loadLiveStates(report.businessId);
-    priority.push({ site: report.name, queue, handed, progress: await loadProgress(report.businessId).catch(() => []), live });
+    priority.push({ site: report.name, queue, handed, progress: await loadProgress(report.businessId).catch(() => []), live, score: new Map(queue.map((r) => [r.id, scoreAction(r, report.data).score])) });
     const email = buildSiteAuditEmail({ report, queue, sent, handed, progress, live, signals: await loadSignals(report.businessId), previousAuditAt, index: idx, total: ordered.length, week, now });
     requested.push(email.requested.map((recommendationId) => ({ recommendationId, businessId: report.businessId })));
-    const top = unresolvedImprovements(queue, now, 5, week)[0];
-    if (top) best.push({ site: report.name, title: top.title, priority: top.priority, horizon: top.horizon, ref: top.ref });
+    const current = new Set(unresolvedImprovements(queue, now, 50, week).map((u) => u.ref));
+    const [top] = rankActions(queue.filter((r) => current.has(r.ref) || handed.has(r.id)), report.data, 1);
+    if (top) best.push({ site: report.name, title: top.rec.title, priority: top.score + (report.name === FIRST_SITE ? 1000 : 0), horizon: top.rec.improvement.horizon, ref: top.rec.ref });
     for (const r of queue.filter((q) => q.outcome && q.outcome.verdict !== "too_early" && q.outcome.verdict !== "low_sample")) learned.push(`- ${report.name} [${r.ref}] ${r.kind.replace(/_/g, " ")}: ${r.outcome!.verdict.replace(/_/g, " ")} (${r.outcome!.before?.clicks ?? "n/a"} to ${r.outcome!.after?.clicks ?? "n/a"} clicks)`);
     // Fewer links per message: the site's own URLs are written as paths under one stated base (the 27 Nov audits carried 37 to 87 full URLs each).
     const base = siteBase(report.data.site.website);
-    blocks.push(`\n\n######## SITE ${idx} OF ${ordered.length}: ${report.name} ########\n${base ? `All paths in this section are on ${base}\n` : ""}\n${base ? relativize(email.text, base) : email.text}`);
+    blocks.push(`\n\n######## SITE ${idx} OF ${ordered.length}: ${report.name} ########\n${base ? `Paths in the notes are on ${base}; development instructions and affected URLs are written in full\n` : ""}\n${base ? relativizeNotes(email.text, base) : email.text}`);
     summaryLines.push(`- ${report.name}: ${Object.entries(email.buckets).map(([b, n]) => `${b} ${n}`).join(", ") || "no recommendations"}; 28-day clicks ${report.data.w28?.cur.clicks ?? "n/a"}${report.data.w28 ? ` (${sign(report.data.w28.clicksChange)})` : ""}`);
   }
   // parts stay under PART_LIMIT_CHARS (well below Gmail's clipping size); the NUMBER of parts adjusts to the number of sites, so no site is ever dropped to fit
@@ -415,7 +435,7 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
     "Recommendations by status per site (NEW means first reported since the previous audit; HANDED OFF means already emailed on its own or copied):",
     ...summaryLines,
     "",
-    "Top priorities this week (each site's best unresolved opportunity; completed and verified work is never listed):",
+    "Best next action per site (portfolio priority site first, then playbook score; completed and verified work is never listed):",
     ...best.sort((a, b) => b.priority - a.priority).slice(0, 5).map((p, n) => `${n + 1}. ${p.site}: ${p.title}${p.horizon ? ` (${p.horizon})` : ""}${p.ref ? ` [${p.ref}]` : ""}`),
     "",
     "What earlier work did in Google (equal 28-day windows before and after; a measured change, not proof of cause; future ranking leans slightly toward kinds of work that measured well):",

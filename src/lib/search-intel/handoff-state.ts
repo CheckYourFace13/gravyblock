@@ -70,14 +70,14 @@ export async function attachInstructions(text: string, sentAt: Date): Promise<nu
   return n;
 }
 
-export type PrioritySite = { site: string; queue: Array<Pick<RecRecord, "id" | "ref" | "status" | "improvement" | "priority" | "title">>; handed: Map<string, string>; progress: Progress[]; live: Map<string, LiveState> };
+export type PrioritySite = { site: string; queue: Array<Pick<RecRecord, "id" | "ref" | "status" | "improvement" | "priority" | "title">>; handed: Map<string, string>; progress: Progress[]; live: Map<string, LiveState>; /** playbook score by record id */ score?: Map<string, number> };
 
 export const FIRST_SITE = "Send Fable";
 
 /** Every open request across the portfolio in the order to work it: SendFable first, then expected impact from the stored search evidence. */
 export function workOrder(sites: PrioritySite[]) {
   return sites
-    .flatMap((s) => s.queue.filter((r) => s.handed.has(r.id) && r.status !== "verified" && r.status !== "dismissed").map((r) => ({ site: s.site, ref: r.ref, title: r.title, priority: r.priority, asked: s.handed.get(r.id)! })))
+    .flatMap((s) => s.queue.filter((r) => s.handed.has(r.id) && r.status !== "verified" && r.status !== "dismissed").map((r) => ({ site: s.site, ref: r.ref, title: r.title, priority: s.score?.get(r.id) ?? r.priority, asked: s.handed.get(r.id)! })))
     .sort((a, b) => Number(b.site === FIRST_SITE) - Number(a.site === FIRST_SITE) || b.priority - a.priority);
 }
 
@@ -106,7 +106,7 @@ export function outstandingPriority(sites: PrioritySite[]): string[] {
     ...plans,
     ...keys,
     "",
-    `WORK ORDER: ${order.length} requests are open. Take them in this order (SendFable first, then expected impact from search evidence); full instructions were already sent and each site section below states its pass test.`,
+    `WORK ORDER: ${order.length} requests are open. Take them in this order (SendFable first, then expected impact from search evidence); ranked by the playbook score; each site section states the evidence and pass test.`,
     ...order.slice(0, 10).map((r, n) => `${n + 1}. ${r.site} [${r.ref}] ${r.title.length > 110 ? `${r.title.slice(0, 107)}...` : r.title}`),
     "",
     REPORTING_NOTE,
