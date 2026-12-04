@@ -2,6 +2,7 @@
  * Weekly search and competitor intelligence: generation, storage and the portfolio roll-up used by the Friday email and the admin pages.
  * Read-only toward every site. Customer reports are prepared (tenant-scoped builder) but not enabled; see searchIntelEligible.
  */
+import { observeCommits } from "./lifecycle";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { listHouseAccounts } from "@/lib/house";
@@ -77,6 +78,8 @@ export async function runDailySearchIntel(businessId: string, now = new Date()):
   // step by step follow-through on multi-part hand-offs, and Google's last read of the sitemap (both read only)
   await trackHandoffProgress(businessId, now).catch((e) => console.error("[search-intel] follow-through failed", { businessId, error: e instanceof Error ? e.message : String(e) }));
   await watchSitemaps(businessId, now).catch(() => null);
+  // development visible from outside: commits in a public site repository that name a requested item (read only, no credential)
+  await listHouseAccounts().then((hs) => observeCommits(businessId, hs.find((h) => h.id === businessId)?.name ?? "")).catch(() => 0);
   const v = await verifyCompleted(businessId, now);
   const m = await measureOutcomes(businessId, now);
   return { ok: true, sync, verified: v.verified, measured: m.measured };

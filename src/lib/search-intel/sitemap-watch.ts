@@ -66,26 +66,45 @@ export async function watchSitemaps(businessId: string, now = new Date()): Promi
   return states;
 }
 
-/** One status block for the weekly owner report; empty when nothing is or recently was stale. */
-export async function sitemapSection(now = new Date()): Promise<string> {
+/**
+ * The owner's one checklist. A site appears in it once, when its need is first shown; it is not repeated in later reports. A newly needed site brings the
+ * checklist back with only the new sites, and a resubmission Google confirms is reported once.
+ */
+export function ownerChecklist(waiting: Array<{ key: string; line: string }>, closed: Array<{ key: string; line: string }>, surfaced: Set<string>): { text: string; keys: string[] } {
+  const open = waiting.filter((w) => !surfaced.has(w.key));
+  const done = closed.filter((c) => !surfaced.has(c.key));
+  if (!open.length && !done.length) return { text: "", keys: [] };
+  return {
+    text: [
+      "SEARCH CONSOLE SITEMAPS (listed once; GravyBlock's access is read only and cannot submit)",
+      ...(open.length ? ["  In Search Console, open each property, go to Sitemaps and submit sitemap.xml. Each closes by itself once Google reads it.", ...open.map((o) => `  [ ] ${o.line}`)] : []),
+      ...(done.length ? [`  Done and confirmed: ${done.map((d) => d.line).join("; ")}.`] : []),
+    ].join("\n"),
+    keys: [...open, ...done].map((x) => x.key),
+  };
+}
+
+export async function markSitemapsSurfaced(keys: string[]): Promise<void> {
   const db = getDb();
-  if (!db) return "";
-  const waiting: string[] = [];
-  const closed: string[] = [];
+  if (db && keys.length) await db.execute(sql`insert into jobs (type, status, payload) values ('sitemap_notice', 'completed', ${JSON.stringify({ keys })}::jsonb)`);
+}
+
+/** The checklist block for the weekly owner report; the caller marks the keys once the report has actually been sent. */
+export async function sitemapSection(now = new Date()): Promise<{ text: string; keys: string[] }> {
+  const db = getDb();
+  if (!db) return { text: "", keys: [] };
+  const waiting: Array<{ key: string; line: string }> = [];
+  const closed: Array<{ key: string; line: string }> = [];
   for (const h of await listHouseAccounts()) {
     const [x] = rowsOf<{ payload: { states: SitemapState[]; staleSince: string | null; readAgain: string | null } }>(await db.execute(sql`select payload from jobs where business_id = ${h.id}::uuid and type = 'sitemap_watch' order by created_at desc limit 1`));
     if (!x) continue;
     if (x.payload.staleSince) {
       const s = x.payload.states.find((y) => y.needed) ?? x.payload.states.find((y) => y.stale);
       const proof = s?.live ? `; ${s.live.urls} pages in the live sitemap, ${s.urls ?? "an unknown number"} when read${s.live.unknown ? `, ${s.live.unknown} unknown to Google` : ""}` : "";
-      waiting.push(`${h.name} (Google last read ${s?.lastRead ?? "never"}${proof}; open since ${x.payload.staleSince})`);
+      waiting.push({ key: `open:${h.id}:${x.payload.staleSince}`, line: `${h.name} (Google last read ${s?.lastRead ?? "never"}${proof})` });
     }
-    else if (x.payload.readAgain && now.getTime() - Date.parse(x.payload.readAgain) < 14 * 86_400_000) closed.push(`${h.name} (read again ${x.payload.readAgain})`);
+    else if (x.payload.readAgain && now.getTime() - Date.parse(x.payload.readAgain) < 14 * 86_400_000) closed.push({ key: `done:${h.id}:${x.payload.readAgain}`, line: `${h.name} (confirmed ${x.payload.readAgain})` });
   }
-  if (!waiting.length && !closed.length) return "";
-  return [
-    "SEARCH CONSOLE SITEMAPS (one owner action; GravyBlock's access is read only and cannot submit)",
-    ...(waiting.length ? [`  Resubmit each live /sitemap.xml once in Search Console: ${waiting.join("; ")}. Nothing else is needed; this line closes by itself.`] : []),
-    ...(closed.length ? [`  Done and confirmed: ${closed.join("; ")}.`] : []),
-  ].join("\n");
+  const surfaced = new Set(rowsOf<{ k: string }>(await db.execute(sql`select jsonb_array_elements_text(payload->'keys') k from jobs where type = 'sitemap_notice'`)).map((r) => r.k));
+  return ownerChecklist(waiting, closed, surfaced);
 }

@@ -10,6 +10,7 @@
  *  - House accounts only. Daily cap, retry with backoff, delivery log, a pause switch, and failures are reported in the Friday owner email.
  *  - Nothing that looks like a credential is sent, and email addresses and phone numbers are removed from the text.
  */
+import { REPORTING_NOTE, statusAddress } from "./lifecycle";
 import { currentHandoffs, loadHandoffMarks, repeatOf } from "./handoff";
 import { loadQueue } from "./recommendations";
 import { sql } from "drizzle-orm";
@@ -136,6 +137,7 @@ export function buildGrokbotEmail(i: EmailInput): { subject: string; text: strin
   L.push("", "EXISTING FEATURES AND PROTECTIONS TO PRESERVE", bullets(i.intel.topPages.slice(0, 8).map((p) => `${p.page} (${p.clicks} clicks, ${p.impressions} impressions in the latest 28 days)`)));
   L.push("- All existing routes, canonical tags, structured data, analytics tags and every signup, booking, search or checkout path.", "- GravyBlock never edits this site, its repository or its deployment. Only this site's own developer makes changes.");
   L.push("", "=================== COPY-READY DEVELOPMENT INSTRUCTION (Claude / Cursor / GrokBot): copy everything between the lines ===================", instruction, "=================== END OF INSTRUCTION ===================");
+  L.push("", REPORTING_NOTE);
   L.push("", "REPORT BACK", bullets([`Recommendation ID ${i.ref}`, "Commit SHA and the list of changed URLs", "The final title, meta description, robots meta, canonical and HTTP status of each changed URL from production"]));
   L.push("", `GravyBlock admin (sign-in required): ${reportLink(i.site.businessId)}`);
   const text = scrubPersonal(L.join("\n"));
@@ -155,7 +157,7 @@ export const sendViaResend: SendFn = async (m) => {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `gravyblock-grokbot-${m.idempotencyKey}`.slice(0, 250) },
-      body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), tags: [{ name: "type", value: "grokbot_recommendation" }] }),
+      body: JSON.stringify({ from: m.from, to: [m.to], ...(statusAddress() ? { reply_to: statusAddress() } : {}), subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), tags: [{ name: "type", value: "grokbot_recommendation" }] }),
       signal: AbortSignal.timeout(20_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };

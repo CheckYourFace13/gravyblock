@@ -2,6 +2,7 @@
  * What happened after a request went out. An accepted email is never completion: each requested item carries the result of the latest read-only check of the
  * live site, the instruction text exactly as it was sent is kept with the request, and priority work that is still not live is named at the top of the weekly audit.
  */
+import { REPORTING_NOTE } from "./handoff";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import type { Progress } from "./progress";
@@ -69,7 +70,16 @@ export async function attachInstructions(text: string, sentAt: Date): Promise<nu
   return n;
 }
 
-export type PrioritySite = { site: string; queue: Array<Pick<RecRecord, "id" | "ref" | "status" | "improvement">>; handed: Map<string, string>; progress: Progress[]; live: Map<string, LiveState> };
+export type PrioritySite = { site: string; queue: Array<Pick<RecRecord, "id" | "ref" | "status" | "improvement" | "priority" | "title">>; handed: Map<string, string>; progress: Progress[]; live: Map<string, LiveState> };
+
+export const FIRST_SITE = "Send Fable";
+
+/** Every open request across the portfolio in the order to work it: SendFable first, then expected impact from the stored search evidence. */
+export function workOrder(sites: PrioritySite[]) {
+  return sites
+    .flatMap((s) => s.queue.filter((r) => s.handed.has(r.id) && r.status !== "verified" && r.status !== "dismissed").map((r) => ({ site: s.site, ref: r.ref, title: r.title, priority: r.priority, asked: s.handed.get(r.id)! })))
+    .sort((a, b) => Number(b.site === FIRST_SITE) - Number(a.site === FIRST_SITE) || b.priority - a.priority);
+}
 
 /** Requested multi-step plans and IndexNow keys that are still not live, named once at the top of the weekly audit. */
 export function outstandingPriority(sites: PrioritySite[]): string[] {
@@ -89,6 +99,16 @@ export function outstandingPriority(sites: PrioritySite[]): string[] {
       if (key) keys.push(`- ${s.site} [${r.ref}] IndexNow key (requested ${asked.slice(0, 10)}): not verified live. It must be served at ${key.url}; submissions start automatically once it is.`);
     }
   }
-  if (!plans.length && !keys.length) return [];
-  return ["OUTSTANDING PRIORITY DEVELOPER WORK (already requested under these IDs: not new tasks. Receiving an email is not completion; an item closes only when the live site passes the check)", ...plans, ...keys];
+  const order = workOrder(sites);
+  if (!order.length) return [];
+  return [
+    "OUTSTANDING PRIORITY DEVELOPER WORK (already requested under these IDs: not new tasks. Receiving an email is not completion; an item closes only when the live site passes the check)",
+    ...plans,
+    ...keys,
+    "",
+    `WORK ORDER: ${order.length} requests are open. Take them in this order (SendFable first, then expected impact from search evidence); full instructions were already sent and each site section below states its pass test.`,
+    ...order.slice(0, 10).map((r, n) => `${n + 1}. ${r.site} [${r.ref}] ${r.title.length > 110 ? `${r.title.slice(0, 107)}...` : r.title}`),
+    "",
+    REPORTING_NOTE,
+  ];
 }

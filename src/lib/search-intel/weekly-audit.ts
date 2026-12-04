@@ -9,6 +9,7 @@
  *   and nothing here changes a recommendation's status. GravyBlock keeps verifying completed work read-only.
  * - House accounts only. No site is written to.
  */
+import { loadSignals, observedAfterSending, passRule, stagesOf, type DevSignal } from "./lifecycle";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { listHouseAccounts } from "@/lib/house";
@@ -94,7 +95,7 @@ export function auditBucket(r: Pick<RecRecord, "status" | "occurrence" | "firstS
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-export type SiteAuditInput = { /** work already requested from this site's developer, by recommendation id */ handed?: Handed; /** read-only follow-through on multi-part hand-offs */ progress?: string; /** latest live check of each unfinished item, by recommendation id */ live?: Map<string, LiveState>; report: StoredReport; queue: RecRecord[]; sent: Map<string, string>; previousAuditAt: Date | null; index: number; total: number; week: string; now: Date };
+export type SiteAuditInput = { /** work already requested from this site's developer, by recommendation id */ handed?: Handed; /** read-only follow-through on multi-part hand-offs */ progress?: string; /** latest live check of each unfinished item, by recommendation id */ live?: Map<string, LiveState>; /** progress reported or visible since each request */ signals?: Map<string, DevSignal[]>; report: StoredReport; queue: RecRecord[]; sent: Map<string, string>; previousAuditAt: Date | null; index: number; total: number; week: string; now: Date };
 
 /**
  * One site's section of the weekly audit (v3), in the owner's order:
@@ -216,7 +217,12 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   else L.push(`NO NEW DEVELOPMENT REQUEST FOR ${i.report.name.toUpperCase()} THIS WEEK. Everything unresolved has already been requested; do not open new tasks.`);
   if (split.standing.length) {
     L.push("", "ALREADY REQUESTED AND STILL TRACKED (not new tasks; report completion under the same ID and GravyBlock verifies it on the live site)");
-    for (const x of split.standing) L.push(`- [${x.ref}] ${x.title} (requested ${x.requestedAt.slice(0, 10)}${x.coveredBy ? ` as part of ${x.coveredBy}` : ""}; ${liveNote(i.live?.get(i.queue.find((q) => q.ref === x.ref)?.id ?? ""))})`);
+    for (const x of split.standing) {
+      const r = i.queue.find((q) => q.ref === x.ref);
+      const seen = r ? observedAfterSending(stagesOf(r, x.requestedAt, i.signals?.get(r.id) ?? [])) : "";
+      L.push(`- [${x.ref}] ${x.title} (requested ${x.requestedAt.slice(0, 10)}${x.coveredBy ? ` as part of ${x.coveredBy}` : ""}; ${seen ? `${seen}; ` : ""}${liveNote(i.live?.get(r?.id ?? ""))})`);
+      if (r && !x.coveredBy) for (const rule of passRule(r.improvement)) L.push(`    passes when: ${rule}`);
+    }
   }
   L.push("=================== END OF INSTRUCTION ===================");
 
@@ -376,7 +382,7 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
     const progress = await progressSection(report.businessId).catch(() => "");
     const live = await loadLiveStates(report.businessId);
     priority.push({ site: report.name, queue, handed, progress: await loadProgress(report.businessId).catch(() => []), live });
-    const email = buildSiteAuditEmail({ report, queue, sent, handed, progress, live, previousAuditAt, index: idx, total: ordered.length, week, now });
+    const email = buildSiteAuditEmail({ report, queue, sent, handed, progress, live, signals: await loadSignals(report.businessId), previousAuditAt, index: idx, total: ordered.length, week, now });
     requested.push(email.requested.map((recommendationId) => ({ recommendationId, businessId: report.businessId })));
     const top = unresolvedImprovements(queue, now, 5, week)[0];
     if (top) best.push({ site: report.name, title: top.title, priority: top.priority, horizon: top.horizon, ref: top.ref });

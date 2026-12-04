@@ -8,6 +8,8 @@ import { normalizeUrl, sameWork } from "./recommendation-model";
 import type { RecRecord } from "./recommendations";
 import type { Improvement } from "./types";
 
+export const REPORTING_NOTE = "TO RECORD PROGRESS (optional, only what really happened): reply to this email with one line per request: its ID, then acknowledged, assigned, started, deployed (add the live URL) or blocked (add the reason). Put the ID in the developer's commit message too. A reply never marks anything complete; only the live-site check does.";
+
 export type Handed = Map<string, string>;
 export type HandoffMark = { recommendationId: string; at: Date };
 

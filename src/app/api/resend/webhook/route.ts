@@ -9,6 +9,8 @@
  * Signing secret: set RESEND_WEBHOOK_SECRET env var (from Resend dashboard).
  */
 
+import { isStatusAddress, recordStatusReply } from "@/lib/search-intel/lifecycle";
+import { grokbotConfig } from "@/lib/search-intel/grokbot";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, emailEvents } from "@/lib/db";
 import { verifyResendSignature } from "@/lib/integrations/verify-resend-signature";
@@ -174,15 +176,18 @@ async function handleVerifiedWebhook(
   if (payload.type === "email.received") {
     try {
       const d = payload.data as { email_id?: string; to?: string[] | string; from?: string; subject?: string; text?: string };
-      const oppId = opportunityIdFromAddress(d.to);
-      if (!oppId) return await respond({ ok: true, ignored: "not_authority_reply" }, 200);
+      const status = isStatusAddress(d.to);
+      const oppId = status ? null : opportunityIdFromAddress(d.to);
+      if (!status && !oppId) return await respond({ ok: true, ignored: "not_authority_reply" }, 200);
       let text = d.text ?? "";
       if (!text && d.email_id && process.env.RESEND_API_KEY) {
         const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
         const j = r && r.ok ? ((await r.json().catch(() => null)) as { text?: string; html?: string } | null) : null;
         text = j?.text ?? (j?.html ?? "").replace(/<[^>]+>/g, " ");
       }
-      const out = await handleAuthorityReply({ opportunityId: oppId, from: d.from ?? "", subject: d.subject, text });
+      // progress replies to developer emails: recorded as reported, never as completion
+      if (status) return await respond({ ok: true, ...(await recordStatusReply({ from: d.from ?? "", subject: d.subject, text, emailId: d.email_id, expectedFrom: grokbotConfig().to })) }, 200);
+      const out = await handleAuthorityReply({ opportunityId: oppId!, from: d.from ?? "", subject: d.subject, text });
       return await respond({ ok: true, ...out }, 200);
     } catch (err) {
       console.error("[resend-webhook] inbound handling failed", { error: err instanceof Error ? err.message : String(err) });

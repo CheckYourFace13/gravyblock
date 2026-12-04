@@ -23,7 +23,7 @@ test("a requested task is not rewritten by a later analysis", () => {
 });
 
 test("priority work that is not live is named; verified work is not", () => {
-  const rec = (id: string, ref: string, status: string, liveChecks: unknown) => ({ id, ref, status, improvement: { liveChecks } as unknown as Improvement });
+  const rec = (id: string, ref: string, status: string, liveChecks: unknown) => ({ id, ref, status, priority: 1, title: ref, improvement: { liveChecks } as unknown as Improvement });
   const out = outstandingPriority([{
     site: "Example",
     queue: [rec("1", "SR-AAAAAA", "new", [{ url: "https://x.example/a", step: "STEP 1" }]), rec("2", "SR-BBBBBB", "new", [{ url: "https://x.example/k.txt", keyBody: "k" }]), rec("3", "SR-CCCCCC", "verified", [{ url: "https://x.example/k2.txt", keyBody: "k" }])] as never,
