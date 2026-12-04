@@ -14,7 +14,9 @@ import { getDb } from "@/lib/db";
 import { listHouseAccounts } from "@/lib/house";
 import { weekEndingFor } from "./gather";
 import { generateMissingSearchIntel, loadReports, summarizePortfolio, type StoredReport } from "./index";
-import { loadQueue, unresolvedImprovements, type RecRecord } from "./recommendations";
+import { loadQueue, logRecommendationEvent, unresolvedImprovements, type RecRecord } from "./recommendations";
+import { currentHandoffs, loadHandoffMarks, splitRequests, type Handed } from "./handoff";
+import { progressSection } from "./progress";
 import { buildPrompt } from "./prompt";
 import { containsSensitive, grokbotConfig, scrubPersonal, sendViaResend, type SendFn } from "./grokbot";
 
@@ -91,14 +93,14 @@ export function auditBucket(r: Pick<RecRecord, "status" | "occurrence" | "firstS
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-export type SiteAuditInput = { report: StoredReport; queue: RecRecord[]; sent: Map<string, string>; previousAuditAt: Date | null; index: number; total: number; week: string; now: Date };
+export type SiteAuditInput = { /** work already requested from this site's developer, by recommendation id */ handed?: Handed; /** read-only follow-through on multi-part hand-offs */ progress?: string; report: StoredReport; queue: RecRecord[]; sent: Map<string, string>; previousAuditAt: Date | null; index: number; total: number; week: string; now: Date };
 
 /**
  * One site's section of the weekly audit (v3), in the owner's order:
  * A search performance, B biggest opportunities, C missing search demand, D competitor intelligence, E recommended actions, F the complete development
  * instruction, G previous work and results, H confidence and measurement. Concise on purpose: no repeated checklists.
  */
-export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text: string; buckets: Record<string, number> } {
+export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text: string; buckets: Record<string, number>; requested: string[] } {
   const d = i.report.data;
   const deep = d.deep;
   const L: string[] = [];
@@ -149,6 +151,10 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
 
   // B
   const unresolved = unresolvedImprovements(i.queue, i.now, 5, i.week);
+  const handed: Handed = i.handed ?? new Map();
+  const split = splitRequests(unresolvedImprovements(i.queue, i.now, 50, i.week), i.queue, handed);
+  const fresh = split.fresh.slice(0, 5);
+  const standingRefs = new Map(split.standing.map((x) => [x.ref, x]));
   L.push("", `B. BIGGEST SEARCH OPPORTUNITIES (${unresolved.length}, ranked by likely business impact: realistic extra visitors x likelihood x business value / effort)`);
   if (!unresolved.length) L.push("- None with enough evidence this week. The instruction below asks for validation instead of inventing work.");
   unresolved.forEach((u, n) => {
@@ -157,8 +163,10 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
     if (u.why) L.push(`   Why it brings more visitors: ${u.why}`);
     if (u.evidence[0]) L.push(`   Evidence: ${u.evidence[0]}`);
     L.push(`   Expected benefit: ${u.potentialClicks28 > 0 ? `up to about ${u.potentialClicks28} more Google clicks per 28 days (an estimate from impressions and typical click rates, not a forecast)` : "size unknown: no free source gives search volume, so no number is claimed"}`);
-    const sentAt = i.sent.get(i.queue.find((q) => q.ref === u.ref)?.id ?? "");
-    if (sentAt) L.push(`   Already sent to GrokBot on ${sentAt.slice(0, 10)}: this is the same request, not a new one.`);
+    const id = i.queue.find((q) => q.ref === u.ref)?.id ?? "";
+    const earlier = standingRefs.get(u.ref ?? "");
+    const sentAt = i.sent.get(id) ?? earlier?.requestedAt;
+    if (sentAt) L.push(`   Already sent to GrokBot on ${sentAt.slice(0, 10)}${earlier?.coveredBy ? ` under ${earlier.coveredBy}` : ""}: this is the same request, not a new one.`);
   });
 
   // C
@@ -197,16 +205,22 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   const verb = (u: (typeof unresolved)[number]) =>
     u.kind === "cannibalization" ? "CONSOLIDATE" : u.kind === "indexing" || u.kind === "template_loss" ? "FIX" : u.kind === "new_demand" && /^Capture/.test(u.title) ? "BUILD" : u.kind === "conversion" ? "CONVERT" : "IMPROVE";
   if (!unresolved.length) L.push("- Validate the site's top intents (see the instruction) before any new work.");
-  unresolved.forEach((u) => L.push(`- ${verb(u)} [${u.ref}]: ${u.actions[0] ?? u.title}`));
+  unresolved.forEach((u) => L.push(standingRefs.has(u.ref ?? "") ? `- TRACKING [${u.ref}]: already requested, no new request.` : `- ${verb(u)} [${u.ref}]: ${u.actions[0] ?? u.title}`));
   if (deep?.partners?.length) L.push("- PROMOTE: list the site on the qualified listing pages above where the owner judges it appropriate; GravyBlock's off-site promotion continues for permitted channels only.");
 
   // F
   L.push("", "F. =================== COMPLETE DEVELOPMENT INSTRUCTION (route to this site's own developer; copy everything between the lines) ===================");
   const done = i.queue.filter((r) => r.status === "verified" || r.status === "completed").map((r) => `[${r.ref}] ${r.title}${r.verification?.deployed ? " (confirmed live)" : ""}`);
-  L.push(buildPrompt(d, unresolved, done));
+  if (fresh.length || !split.standing.length) L.push(buildPrompt(d, fresh, done));
+  else L.push(`NO NEW DEVELOPMENT REQUEST FOR ${i.report.name.toUpperCase()} THIS WEEK. Everything unresolved has already been requested; do not open new tasks.`);
+  if (split.standing.length) {
+    L.push("", "ALREADY REQUESTED AND STILL TRACKED (not new tasks; report completion under the same ID and GravyBlock verifies it on the live site)");
+    for (const x of split.standing) L.push(`- [${x.ref}] ${x.title} (requested ${x.requestedAt.slice(0, 10)}${x.coveredBy ? ` as part of ${x.coveredBy}` : ""})`);
+  }
   L.push("=================== END OF INSTRUCTION ===================");
 
   // G
+  if (i.progress) L.push("", i.progress);
   L.push("", "G. PREVIOUS WORK AND RESULTS (persistent IDs; live checks are read only; search results measured separately and never assumed to be caused by the change)");
   const grouped = new Map<AuditBucket, string[]>();
   for (const r of i.queue) {
@@ -253,7 +267,8 @@ export function buildSiteAuditEmail(i: SiteAuditInput): { subject: string; text:
   ];
   L.push(`- Blockers: ${blockers.length ? blockers.join("; ") : "none that need the owner"}. Cold outreach stays paused.`);
   const text = scrubPersonal(L.join("\n"));
-  return { subject: `[GravyBlock Weekly Audit] ${i.week} — ${i.report.name} (${i.index} of ${i.total})`, text, buckets };
+  const requested = fresh.map((u) => i.queue.find((q) => q.ref === u.ref)?.id).filter((x): x is string => Boolean(x));
+  return { subject: `[GravyBlock Weekly Audit] ${i.week} — ${i.report.name} (${i.index} of ${i.total})`, text, buckets, requested };
 }
 
 /** https://host of a site's website, or null. */
@@ -321,7 +336,7 @@ async function keySent(key: string): Promise<boolean> {
   return Number(x?.n ?? 0) > 0;
 }
 
-async function weekComplete(week: string): Promise<boolean> {
+export async function weekComplete(week: string): Promise<boolean> {
   const db = getDb()!;
   const [x] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from grokbot_deliveries where kind = 'weekly_audit' and status = 'sent' and idempotency_key in (${`audit:${week}:complete`}, ${`audit:${week}:summary`})`));
   return Number(x?.n ?? 0) > 0;
@@ -336,6 +351,10 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
   const ordered = houses.map((h) => reports.find((r) => r.businessId === h.id)).filter((r): r is StoredReport => !!r);
   const [prevAudit] = rowsOf<{ at: string | null }>(await db.execute(sql`select max(sent_at) at from grokbot_deliveries where kind = 'weekly_audit' and status = 'sent' and idempotency_key not like ${`${ownPrefix}:%`}`));
   const previousAuditAt = prevAudit?.at ? new Date(prevAudit.at) : null;
+  // requests are counted as of this audit's first part, so every part of one week is composed from the same picture
+  const [first] = rowsOf<{ at: string | null }>(await db.execute(sql`select sent_at at from grokbot_deliveries where idempotency_key = ${`${ownPrefix}:part:1`} and status = 'sent'`));
+  const asOf = first?.at ? new Date(first.at) : undefined;
+  const requested: Array<Array<{ recommendationId: string; businessId: string }>> = [];
   const blocks: string[] = [];
   const summaryLines: string[] = [];
   const best: Array<{ site: string; title: string; priority: number; horizon?: string; ref?: string }> = [];
@@ -351,7 +370,10 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
       const began = rec ? (rec.occurrence > 1 ? rec.reopenedAt : rec.firstSeenAt) : null;
       if (rec && (!began || new Date(s.sent_at) >= began)) sent.set(s.recommendation_id, new Date(s.sent_at).toISOString());
     }
-    const email = buildSiteAuditEmail({ report, queue, sent, previousAuditAt, index: idx, total: ordered.length, week, now });
+    const handed = currentHandoffs(queue, await loadHandoffMarks(report.businessId, asOf));
+    const progress = await progressSection(report.businessId).catch(() => "");
+    const email = buildSiteAuditEmail({ report, queue, sent, handed, progress, previousAuditAt, index: idx, total: ordered.length, week, now });
+    requested.push(email.requested.map((recommendationId) => ({ recommendationId, businessId: report.businessId })));
     const top = unresolvedImprovements(queue, now, 5, week)[0];
     if (top) best.push({ site: report.name, title: top.title, priority: top.priority, horizon: top.horizon, ref: top.ref });
     for (const r of queue.filter((q) => q.outcome && q.outcome.verdict !== "too_early" && q.outcome.verdict !== "low_sample")) learned.push(`- ${report.name} [${r.ref}] ${r.kind.replace(/_/g, " ")}: ${r.outcome!.verdict.replace(/_/g, " ")} (${r.outcome!.before?.clicks ?? "n/a"} to ${r.outcome!.after?.clicks ?? "n/a"} clicks)`);
@@ -366,7 +388,7 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
   // Every site's section must land in exactly one part with its instruction, so nothing disappears when the audit is split. Refuse to send otherwise.
   const placed = parts.flat().sort((a, b) => a - b);
   if (placed.length !== blocks.length || placed.some((v, i) => v !== i) || blocks.some((b) => !b.includes("COMPLETE DEVELOPMENT INSTRUCTION"))) {
-    return { houses, reports, ordered, blocks, parts, summary: "", complete: false as const };
+    return { houses, reports, ordered, blocks, parts, requested, summary: "", complete: false as const };
   }
   const s = summarizePortfolio(reports, houses.map((h) => h.name), week);
   const summary = [
@@ -390,7 +412,7 @@ export async function composeWeeklyAudit(now: Date, week: string, ownPrefix = `a
     "Parts:",
     ...parts.map((p, n) => `- Part ${n + 1}: ${p.map((i) => ordered[i]!.name).join(", ")}`),
   ].join("\n");
-  return { houses, reports, ordered, blocks, parts, summary, complete: true as const };
+  return { houses, reports, ordered, blocks, parts, requested, summary, complete: true as const };
 }
 
 /**
@@ -418,7 +440,7 @@ export async function sendWeeklyAudit(now = new Date(), opts: { send?: SendFn; f
       if (!g.remaining) break;
     }
   }
-  const { houses, reports, ordered, blocks, parts, summary, complete } = await composeWeeklyAudit(now, week, prefix);
+  const { houses, reports, ordered, blocks, parts, requested, summary, complete } = await composeWeeklyAudit(now, week, prefix);
   out.sites = reports.length;
   out.parts = parts.length;
   if (!complete) {
@@ -451,6 +473,7 @@ export async function sendWeeklyAudit(now = new Date(), opts: { send?: SendFn; f
     out.results.push({ part: n + 1, sites: names, status: r.ok ? "sent" : "failed", resendEmailId: r.id, error: r.error, chars: text.length });
     if (!r.ok) { out.failed++; break; }
     out.sent++;
+    if (!opts.batch) for (const i of parts[n]!) for (const q of requested[i] ?? []) await logRecommendationEvent(q.recommendationId, q.businessId, "sent_to_grokbot", { note: `included as a development request in the weekly audit ${week}; workflow status unchanged` });
     if (n + 1 < parts.length) { out.waiting = true; break; } // the next part goes out on a later pass, at least the gap later
   }
   const [{ n: done }] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from grokbot_deliveries where kind = 'weekly_audit' and status = 'sent' and idempotency_key like ${`${prefix}:part:%`}`));

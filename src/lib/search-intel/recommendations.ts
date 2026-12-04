@@ -152,14 +152,27 @@ export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" 
   return implementationEvidence(imp, baseline ?? [], current, coverage);
 }
 
+const plain = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+export const headingMentions = (html: string, word: string): boolean => [...html.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi)].some((m) => plain(m[1]!).toLowerCase().includes(word.toLowerCase()));
+/** True when one table's header row, or its first column, carries every one of these values ("500", "2,500 contacts"). */
+export function tableOrganisedBy(html: string, values: string[]): boolean {
+  return [...html.matchAll(/<table[\s\S]*?<\/table>/gi)].some((t) => {
+    const grid = [...t[0].matchAll(/<tr[\s\S]*?<\/tr>/gi)].map((r) => [...r[0].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => plain(c[1]!)));
+    const has = (cells: string[]) => values.every((v) => cells.some((c) => c === v || c.startsWith(`${v} `)));
+    return has(grid[0] ?? []) || has(grid.map((r) => r[0] ?? ""));
+  });
+}
+
 const hasLink = (html: string, path: string): boolean => new RegExp(`href="(https?://[^"/]+)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["?#]`).test(html);
 
 /** The concrete checks of a growth plan, read only: required links present, or a thin page expanded (or redirected). */
-async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<LiveEvidence> {
-  const checks: LiveEvidence["checks"] = [];
+export async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<LiveEvidence> {
+  const checks: Array<LiveEvidence["checks"][number] & { step?: string }> = [];
   for (const c of list) {
+    const from = checks.length;
+    const tag = () => { for (const k of checks.slice(from)) k.step = c.step; };
     const r = isSafePublicUrl(c.url) ? await safeFetchText(c.url, { timeoutMs: 9000, maxBytes: 700_000 }) : null;
-    if (!r || !r.ok) { checks.push({ url: c.url, check: "page readable", before: null, after: "could not be read", pass: false }); continue; }
+    if (!r || !r.ok) { checks.push({ url: c.url, check: "page readable", before: null, after: "could not be read", pass: false }); tag(); continue; }
     const body = r.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
     if (c.keyBody) {
       const pass = r.status === 200 && r.body.trim() === c.keyBody;
@@ -197,6 +210,35 @@ async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<
       const redirected = Boolean(c.orRedirect && normalizeUrl(r.finalUrl) !== normalizeUrl(c.url));
       checks.push({ url: c.url, check: `at least ${c.minWords} words${c.orRedirect ? " or redirected" : ""}`, before: null, after: redirected ? `redirects to ${r.finalUrl}` : `about ${words} words`, pass: redirected || words >= c.minWords });
     }
+    if (c.headingHas) {
+      const pass = r.status === 200 && headingMentions(body, c.headingHas);
+      checks.push({ url: c.url, check: `a section heading covers "${c.headingHas}"`, before: null, after: pass ? "present" : "no such heading", pass });
+    }
+    if (c.tableColumns?.length) {
+      const pass = r.status === 200 && tableOrganisedBy(body, c.tableColumns);
+      checks.push({ url: c.url, check: `a table compares by ${c.tableColumns.join(", ")}`, before: null, after: pass ? "present" : "no table laid out that way", pass });
+    }
+    if (c.titleWas) {
+      const title = r.body.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? "";
+      const pass = r.status === 200 && Boolean(title) && title !== c.titleWas;
+      checks.push({ url: c.url, check: "title rewritten", before: c.titleWas, after: title || "no title", pass });
+    }
+    if (c.minInbound) {
+      const pages = [...r.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]!).filter(isSafePublicUrl).slice(0, 250);
+      const inbound = new Map(c.minInbound.paths.map((p) => [p, 0]));
+      let read = 0;
+      for (const u of pages) {
+        const page = await safeFetchText(u, { timeoutMs: 9000, maxBytes: 700_000 });
+        if (!page.ok || page.status !== 200) continue;
+        read++;
+        const html = page.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+        for (const p of c.minInbound.paths) if (new URL(u).pathname !== p && hasLink(html, p)) inbound.set(p, inbound.get(p)! + 1);
+      }
+      // an unreadable site proves nothing either way
+      const enough = pages.length > 0 && read >= pages.length * 0.9;
+      for (const [p, n] of inbound) checks.push({ url: new URL(p, c.url).toString(), check: `linked from at least ${c.minInbound.min} pages`, before: "one internal link or none", after: enough ? `linked from ${n} page(s)` : `only ${read} of ${pages.length} pages readable`, pass: enough && n >= c.minInbound.min });
+    }
+    tag();
   }
   const ok = checks.length > 0 && checks.every((c) => c.pass);
   return { implemented: ok, level: "change_observed", how: ok ? "every concrete check of the plan passes on the live site" : `${checks.filter((c) => c.pass).length} of ${checks.length} concrete checks pass`, checks };

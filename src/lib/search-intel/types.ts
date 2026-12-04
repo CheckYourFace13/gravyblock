@@ -96,7 +96,7 @@ export type Improvement = {
   /** the site's pages that already matched these searches when this was first reported: only a page outside this list (or a changed one) shows new work */
   coverageKnown?: string[];
   /** concrete read-only checks of the live site that show a growth plan has been carried out */
-  liveChecks?: Array<{ url: string; linksTo?: string[]; minWords?: number; orRedirect?: boolean; /** the file's whole body must equal this */ keyBody?: string; /** robots.txt at url must not block these paths */ allows?: string[]; /** the page must declare itself as canonical */ selfCanonical?: boolean; /** each of these paths must be linked from at least one of the hub pages (url plus hubs) */ eachLinkedFrom?: { paths: string[]; hubs: string[] } }>;
+  liveChecks?: Array<{ url: string; linksTo?: string[]; minWords?: number; orRedirect?: boolean; /** the file's whole body must equal this */ keyBody?: string; /** robots.txt at url must not block these paths */ allows?: string[]; /** the page must declare itself as canonical */ selfCanonical?: boolean; /** each of these paths must be linked from at least one of the hub pages (url plus hubs) */ eachLinkedFrom?: { paths: string[]; hubs: string[] }; /** the numbered part of the hand-off this check belongs to */ step?: string; /** some H2 or H3 must mention this */ headingHas?: string; /** one table must be organised by these values (its header row or first column) */ tableColumns?: string[]; /** the title must differ from this one */ titleWas?: string; /** url is the sitemap: each path must be linked from at least this many of its pages */ minInbound?: { paths: string[]; min: number } }>;
 };
 
 export type DeepIntel = {

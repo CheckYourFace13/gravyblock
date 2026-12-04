@@ -10,6 +10,8 @@
  *  - House accounts only. Daily cap, retry with backoff, delivery log, a pause switch, and failures are reported in the Friday owner email.
  *  - Nothing that looks like a credential is sent, and email addresses and phone numbers are removed from the text.
  */
+import { currentHandoffs, loadHandoffMarks, repeatOf } from "./handoff";
+import { loadQueue } from "./recommendations";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { reportLink } from "./index-links";
@@ -239,6 +241,9 @@ export async function processGrokbotQueue(now = new Date(), opts: { send?: SendF
   if (!activatedAt) return { ...out, skipped: "not_active" };
   if (cfg.paused) return { ...out, skipped: "paused" };
   const send = opts.send ?? sendViaResend;
+  // while the Friday audit is being refreshed and sent, new work goes out inside it; anything it did not include is emailed right after
+  const audit = await import("./weekly-audit");
+  if (audit.auditPhase(now) !== "idle" && !(await audit.weekComplete((await import("./gather")).weekEndingFor(now)))) return { ...out, skipped: "weekly_audit_window" };
   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
   const [{ n }] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from grokbot_deliveries where status = 'sent' and kind in ('new', 'reopened') and sent_at >= ${dayStart}::timestamptz`));
   let slots = Math.max(0, cfg.dailyCap - Number(n));
@@ -262,6 +267,11 @@ export async function processGrokbotQueue(now = new Date(), opts: { send?: SendF
       select r.id, r.status, r.occurrence, r.improvement, r.fingerprint, r.first_seen_at, b.name, b.website, b.account_type from search_recommendations r join businesses b on b.id = r.business_id where r.id = ${d.recommendation_id}::uuid`));
     if (!rec || rec.account_type !== "house") { await suppress("not a house account"); continue; }
     if (!["new", "opened"].includes(rec.status) || Number(rec.occurrence) !== Number(d.occurrence)) { await suppress(`no longer an unresolved occurrence (status ${rec.status})`); continue; }
+    const queue = await loadQueue(d.business_id);
+    const handed = currentHandoffs(queue, await loadHandoffMarks(d.business_id));
+    if (handed.has(rec.id)) { await suppress(`already requested from this site's developer on ${handed.get(rec.id)!.slice(0, 10)}`); continue; }
+    const same = repeatOf(rec.improvement, rec.id, queue, handed);
+    if (same) { await suppress(`the same work is already requested as ${same.ref}`); continue; }
     const intel = await reportIntel(d.business_id);
     if (!intel) { await db.execute(sql`update grokbot_deliveries set status = 'pending', attempts = attempts - 1, last_error = 'waiting for the first weekly report data', next_attempt_at = now() + interval '1 hour', updated_at = now() where id = ${d.id}::uuid`); continue; }
     const ref = `SR-${rec.fingerprint.slice(0, 6).toUpperCase()}`;

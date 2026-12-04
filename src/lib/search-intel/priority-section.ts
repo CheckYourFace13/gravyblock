@@ -8,6 +8,7 @@ import { listHouseAccounts } from "@/lib/house";
 import { loadLatestReport } from "./index";
 import { loadLedger } from "./ledger";
 import { loadPipeline, PLACEMENT_PROFILES, PLATFORMS } from "./placements-pipeline";
+import { progressSection } from "./progress";
 import { loadQueue } from "./recommendations";
 
 export const PRIORITY_SITE = "Send Fable";
@@ -44,6 +45,8 @@ export async function sendfablePrioritySection(): Promise<string> {
   }
   L.push(`  Handed to SendFable's developer: ${sent[0]?.at ? `last sent to GrokBot ${new Date(sent[0].at).toISOString().slice(0, 10)}` : "nothing sent yet"}. Open items:`);
   for (const r of open) L.push(`    - [${r.ref}] ${r.title}`);
+  const follow = await progressSection(house.id).catch(() => "");
+  if (follow) L.push(follow.split("\n").map((l) => `  ${l}`).join("\n"));
   L.push(`  Items verified done on record: ${done}. This section stays until SendFable reaches ${PRIORITY_EXIT_CLICKS_28} Google clicks in 28 days.`);
   return L.join("\n");
 }

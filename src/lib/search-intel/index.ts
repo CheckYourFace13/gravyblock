@@ -15,6 +15,8 @@ import { inspectBatch } from "./index-coverage";
 import { syncPipeline, verifyPlacements } from "./placements-pipeline";
 import { BUCKET_LABEL, type EmailBucket } from "./recommendation-model";
 import { enqueueGrokbot, grokbotSummary } from "./grokbot";
+import { trackHandoffProgress } from "./progress";
+import { watchSitemaps } from "./sitemap-watch";
 import type { Improvement, SiteIntel } from "./types";
 
 type Rows<T> = T[];
@@ -72,6 +74,9 @@ export async function runDailySearchIntel(businessId: string, now = new Date()):
   await detectImplemented(businessId, now).catch(() => null);
   const sync = await syncRecommendations(businessId, intel.deep ? growthOpportunities(intel) : candidateImprovements(intel), intel.weekEnding, now);
   await enqueueGrokbot(businessId, now).catch(() => null);
+  // step by step follow-through on multi-part hand-offs, and Google's last read of the sitemap (both read only)
+  await trackHandoffProgress(businessId, now).catch((e) => console.error("[search-intel] follow-through failed", { businessId, error: e instanceof Error ? e.message : String(e) }));
+  await watchSitemaps(businessId, now).catch(() => null);
   const v = await verifyCompleted(businessId, now);
   const m = await measureOutcomes(businessId, now);
   return { ok: true, sync, verified: v.verified, measured: m.measured };

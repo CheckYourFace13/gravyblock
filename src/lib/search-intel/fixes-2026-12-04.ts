@@ -13,6 +13,26 @@ const LP = "https://leaguepour.com";
 const HL = "https://hourlantern.com";
 const MS = "https://micstage.com";
 
+/** The five parts of SendFable sprint 2, each tracked on its own. */
+const STEP = {
+  tools: "1. Free tool pages given substance",
+  pricing: "2. Pricing comparison by list size and an email blast section (a dated, source-linked price table already existed before the request)",
+  titles: "3. Page-one pages with no clicks retitled",
+  realEstate: "4. Real estate page expanded",
+  links: "5. Weakly linked pages linked",
+};
+/** Titles read from the live pages on 2026-12-04, before any change. */
+const SF_TITLES_2026_12_04: Array<[string, string]> = [
+  ["/compare", "Compare email marketing tools · SendFable"],
+  ["/compare/mailchimp", "SendFable vs Mailchimp (2026)"],
+  ["/compare/brevo", "SendFable vs Brevo (2026)"],
+  ["/compare/emailoctopus", "SendFable vs EmailOctopus (2026)"],
+  ["/compare/mailchimp-vs-brevo", "Mailchimp vs Brevo vs SendFable (2026)"],
+  ["/pricing", "Pricing: Free to Pro Plus · SendFable"],
+];
+/** Pages with at most one internal link on 2026-12-04. */
+const SF_WEAK_PAGES = ["/compare/moosend", "/compare/mailchimp-vs-brevo", "/compare/mailchimp-vs-constant-contact", "/compare/mailchimp-vs-klaviyo", "/compare/mailchimp-vs-mailerlite", "/email-marketing-without-gmail", "/email-newsletter-software", "/simple-email-marketing-software", "/mailchimp-pricing-alternative", "/guides/spf-dkim-dmarc-explained", "/solutions/contractors", "/solutions/salons", "/templates/platform-grand-opening", "/templates/platform-holiday-hours", "/templates/platform-review-request", "/templates/platform-win-back"];
+
 const common = { competitorUrls: [] as string[], potentialClicks28: 0, identityUrls: [] as string[], scope: "site" as const };
 
 const indexNow = (site: string, origin: string, key: string): GrowthPlan => ({
@@ -78,11 +98,12 @@ export const SPECIAL_AUDIT_FIXES: GrowthPlan[] = [
     measure: "Indexed tool pages, clicks on /tools, /email-marketing-pricing-comparison and /solutions/real-estate, and sign-ups, at 7, 28 and 90 days.",
     targetQueries: ["email marketing pricing comparison", "compare email marketing pricing plans", "email blast pricing", "real estate email deliverability"],
     liveChecks: [
-      { url: `${SF}/tools/subject-line-tester`, minWords: 450 },
-      { url: `${SF}/tools/spam-word-checker`, minWords: 450 },
-      { url: `${SF}/tools/send-time-planner`, minWords: 450 },
-      { url: `${SF}/tools`, minWords: 350 },
-      { url: `${SF}/solutions/real-estate`, minWords: 600 },
+      ...["/tools/subject-line-tester", "/tools/spam-word-checker", "/tools/send-time-planner"].map((p) => ({ url: `${SF}${p}`, minWords: 450, step: STEP.tools })),
+      { url: `${SF}/tools`, minWords: 350, step: STEP.tools },
+      { url: `${SF}/email-marketing-pricing-comparison`, headingHas: "blast", tableColumns: ["500", "2,500", "10,000"], step: STEP.pricing },
+      ...SF_TITLES_2026_12_04.map(([p, titleWas]) => ({ url: `${SF}${p}`, titleWas, step: STEP.titles })),
+      { url: `${SF}/solutions/real-estate`, minWords: 600, step: STEP.realEstate },
+      { url: `${SF}/sitemap.xml`, minInbound: { paths: SF_WEAK_PAGES, min: 2 }, step: STEP.links },
     ],
   },
   {
