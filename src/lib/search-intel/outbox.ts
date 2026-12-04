@@ -3,6 +3,7 @@
  * at a time, so nothing depends on a terminal, a script or an assistant session staying alive. Progress is the delivery row per part: a restart resumes at the
  * first unsent part, a failed part is retried a bounded number of times, and a final failure is recorded with its reason. The same idempotency key goes to Resend.
  */
+import { attachInstructions } from "./handoff-state";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { recordBaseline } from "./followup";
@@ -77,6 +78,7 @@ async function finishOutbox(o: Outbox) {
     await db.execute(sql`update search_recommendations set copied_at = coalesce(copied_at, now()), copy_count = copy_count + 1 where id = ${r.id}::uuid`);
     await logRecommendationEvent(r.id, r.businessId, "sent_to_grokbot", { note: o.note });
   }
+  for (const p of o.parts) await attachInstructions(p.text, new Date()).catch(() => 0);
   const [base] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from jobs where type = 'search_baseline' and payload->>'label' = ${o.baselineLabel}`));
   if (!Number(base?.n ?? 0)) await recordBaseline(o.baselineLabel);
   const [mark] = rowsOf<{ n: number }>(await db.execute(sql`select count(*)::int n from jobs where type = 'search_intel_baseline_complete' and payload->>'key' = ${o.key}`));

@@ -11,6 +11,8 @@ import {
   afterOpen, canTransition, classifyOutcome, emailBucket, evaluateVerification, fingerprintOf, implementationEvidence, normalizeUrl, onSeen, outcomeWindows, OWNER_STATUSES, sameWork, shortRef, snapshotFromHtml, targetQueriesOf,
   type Coverage, type EmailBucket, type LiveEvidence, type Outcome, type PageSnap, type Status, type VerifyResult,
 } from "./recommendation-model";
+import { asRequested, currentHandoffs, loadHandoffMarks } from "./handoff";
+import { saveLiveStates, type LiveState } from "./handoff-state";
 import { coversIntent, fetchDetail, inventoryMatches } from "./research";
 import { blockedBy } from "./robots";
 import { readSitemapUrls } from "./gather";
@@ -256,8 +258,10 @@ export async function detectImplemented(businessId: string, now = new Date(), op
   const recs = rowsOf<Raw>(await db.execute(sql`select * from search_recommendations where business_id = ${businessId} and status in ('new', 'opened', 'in_progress', 'completed')`)).map(toRec);
   if (!recs.length) return out;
   const inv = await siteInventory(businessId);
+  const states: Record<string, LiveState> = {};
   for (const r of recs) {
     const ev = await liveImplementation(r.improvement, r.baseline, inv, now, businessId).catch(() => null);
+    if (!ev?.implemented) states[r.id] = { at: now.toISOString().slice(0, 10), how: ev?.how ?? null, passed: ev?.checks.filter((c) => c.pass).length ?? 0, total: ev?.checks.length ?? 0 };
     if (!ev) continue;
     out.checked++;
     if (!ev.implemented) continue;
@@ -267,6 +271,7 @@ export async function detectImplemented(businessId: string, now = new Date(), op
     await db.execute(sql`update search_recommendations set status = 'verified', completed_at = coalesce(completed_at, now()), verified_at = now(), verification = ${JSON.stringify(v)}::jsonb, outcome = null where id = ${r.id}::uuid and status in ('new', 'opened', 'in_progress', 'completed')`);
     await logEvent(r.id, businessId, "detected_live", { from: r.status, to: "verified", note: v.note, meta: { checks: ev.checks } });
   }
+  if (!opts.dryRun) await saveLiveStates(businessId, states);
   return out;
 }
 
@@ -281,6 +286,7 @@ export async function syncRecommendations(businessId: string, candidates: Improv
   if (!db) return out;
   const all = rowsOf<Raw>(await db.execute(sql`select * from search_recommendations where business_id = ${businessId}`));
   let inv: SiteInventory | null = null;
+  const handed = currentHandoffs(await loadQueue(businessId), await loadHandoffMarks(businessId));
   for (const imp of candidates) {
     const fp = fingerprintOf(businessId, imp.kind, imp.issue, imp.identityUrls);
     let ex = all.find((r) => r.fingerprint === fp);
@@ -343,7 +349,13 @@ export async function syncRecommendations(businessId: string, candidates: Improv
     // update or keep: refresh the evidence and last-seen only; status, timestamps and history are never touched here. Verified work keeps the improvement it was
     // verified against (its targets and evidence), so later checks compare like with like. The record of which pages already existed is always carried forward.
     if (decision.action === "keep" && ex!.status === "verified") await db.execute(sql`update search_recommendations set last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
-    else await db.execute(sql`update search_recommendations set improvement = ${JSON.stringify({ ...(JSON.parse(json) as Improvement), coverageKnown: (ex!.improvement as Improvement | null)?.coverageKnown })}::jsonb, title = ${imp.title}, priority = ${imp.priority}, last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
+    else {
+      const was = ex!.improvement as Improvement | null;
+      let next: Improvement = { ...(JSON.parse(json) as Improvement), coverageKnown: was?.coverageKnown };
+      // once requested, what was asked stays as sent (a later analysis may refresh the evidence, never the task or the checks that decide it is done)
+      if (was && handed.has(id)) next = asRequested(was, next);
+      await db.execute(sql`update search_recommendations set improvement = ${JSON.stringify(next)}::jsonb, title = ${next.title}, priority = ${imp.priority}, last_seen_at = now(), last_report_week = ${week} where id = ${id}`);
+    }
     if (decision.action === "update" && ex!.last_report_week !== week) await logEvent(id, businessId, "seen", { note: "seen again in a later weekly report", meta: { week } });
     if (decision.action === "update") out.updated++;
     else out.kept++;

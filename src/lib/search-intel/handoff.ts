@@ -46,6 +46,11 @@ export function repeatOf(imp: Improvement, self: string, queue: Rec[], handed: H
   );
 }
 
+/** A requested item keeps the task as it was sent: title, pages, steps, acceptance and the checks that decide completion. Newer evidence is taken. */
+export function asRequested(sent: Improvement, latest: Improvement): Improvement {
+  return { ...latest, kind: sent.kind, title: sent.title, urls: sent.urls, actions: sent.actions, acceptance: sent.acceptance, targetQueries: sent.targetQueries, demandMode: sent.demandMode, liveChecks: sent.liveChecks };
+}
+
 export type Standing = { ref: string; title: string; requestedAt: string; coveredBy?: string };
 
 /** Splits this week's unresolved work into new development requests and work that has already been requested. */
