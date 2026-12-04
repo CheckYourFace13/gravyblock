@@ -72,3 +72,11 @@ test("a plural search finds the page that already serves it, so no duplicate pag
   assert.deepEqual(inventoryMatches(["https://sendfable.com/mailchimp-alternative"], "alternatives to mailchimp"), ["https://sendfable.com/mailchimp-alternative"]);
   assert.ok(coversIntent({ title: "Mailchimp alternative for small businesses", h1: "", headings: [], text: "" }, ["alternatives to mailchimp"]).covered);
 });
+
+test("a distinctive word in the page name still matches, a page about one lake is not the page for the whole lake, and finance or taskbar searches are ignored", () => {
+  assert.deepEqual(inventoryMatches(["https://x.com/services/geo-aeo/"], "aeo services"), ["https://x.com/services/geo-aeo/"]);
+  assert.equal(inventoryMatches(["https://x.com/lakes/gun-lake-michigan", "https://x.com/regions/michigan-lake-michigan"], "lake michigan conditions today")[0], "https://x.com/regions/michigan-lake-michigan");
+  assert.ok(profileFor("HourLantern")!.offAudience!.test("alternative harvest etf"));
+  assert.ok(profileFor("League Pour")!.offAudience!.test("start bar left"));
+  assert.ok(!profileFor("League Pour")!.offAudience!.test("how to start a bar league"));
+});

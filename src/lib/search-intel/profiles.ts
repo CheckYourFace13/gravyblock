@@ -109,6 +109,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     seeds: ["bar league software", "trivia night software", "cornhole league app", "dart league software", "pool league management app", "bar tournament bracket app", "how to start a bar league"],
     topicWords: ["league", "leagues", "trivia", "tournament", "bracket", "darts", "cornhole", "pool", "billiards", "bar", "venue", "players"],
     valuableSections: ["/features", "/for-venues", "/guides", "/pricing"],
+    offAudience: /\bstart ?bar (left|right|top|side|bottom|menu|missing)\b/i, // a computer taskbar, not starting a bar
   },
   "Mic Stage": {
     priorities: ["performers finding an open mic tonight or this week", "city open mic listings", "venues publishing their open mic schedule"],
@@ -181,6 +182,7 @@ export const SITE_PROFILES: Record<string, SiteProfile> = {
     competitorCandidates: ["https://www.getharvest.com", "https://toggl.com", "https://clockify.me", "https://www.timecamp.com", "https://everhour.com"],
     demandHint: "Answer it with what HourLantern verifiably does today (timer, dated rates, budgets, reports, invoices, imports, no surveillance) or with a genuinely useful free calculator; never claim integrations or payments that are not live. Competitor names belong only on the compare, alternatives and switch pages (the site's own rule).",
     noDisplayAds: true,
+    offAudience: /\b(etfs?|funds?|stocks?|shares|crops?|combine)\b/i, // Harvest the investment or farm word, not the time tracker
   },
   "iScream Studio": {
     priorities: ["small business owners looking for website, SEO and AEO help", "inquiries", "players of the studio's games"],

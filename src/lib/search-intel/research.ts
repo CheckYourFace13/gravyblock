@@ -87,6 +87,8 @@ export async function fetchDetail(url: string, observedAt: string): Promise<Page
 /** "alternative" and "alternatives" are one word when matching a search to a page (kept local so recorded recommendation identities do not change). */
 const words = (t: string) => tokensOf(t).map((w) => w.replace(/e$/, ""));
 
+const ANY_PAGE = new Set(["special", "menu", "list", "new", "day"].map((w) => tokensOf(w)[0] ?? w));
+
 /** The site's own pages whose address best matches a search (most of its meaningful words in the path), best first. */
 export function inventoryMatches(urls: string[], query: string, max = 3, min = 0.5): string[] {
   // a year says when, not what: "measles outbreak 2026" must not match a norovirus story because both say outbreak and 2026
@@ -108,11 +110,14 @@ export function inventoryMatches(urls: string[], query: string, max = 3, min = 0
     if (segments.length > 1 && toks.length > 1) {
       const leaf = words(segments.at(-1)!.replace(/[_-]+/g, " "));
       const own = leaf.filter((t) => toks.includes(t)).length;
-      if (own < 2 && own < leaf.length) return 0;
+      // only a word any page could carry ("special", "menu") is not the page's subject; a distinctive one ("aeo") is
+      if (own < 2 && own < leaf.length && leaf.filter((t) => toks.includes(t)).every((t) => ANY_PAGE.has(t))) return 0;
     }
+    const name = words((segments.at(-1) ?? "").replace(/[_-]+/g, " "));
+    const ownShare = name.length ? name.filter((t) => toks.includes(t)).length / name.length : 0;
     // ties go to the page whose own address is mostly about this search (/tools/rental-roi over /resources/rental-property-tax-deductions)
     const precision = hay.size ? hits / hay.size : 0;
-    return toks.length === 1 ? (hits ? 1 : 0) : hits >= 2 ? hits / toks.length + precision * 0.1 : 0;
+    return toks.length === 1 ? (hits ? 1 : 0) : hits >= 2 ? hits / toks.length + precision * 0.1 + ownShare * 0.01 : 0;
   };
   return urls
     .map((u) => ({ u, s: score(u) }))
