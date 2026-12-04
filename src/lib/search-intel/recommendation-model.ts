@@ -255,7 +255,7 @@ export function sameWork(a: WorkLike, b: WorkLike): boolean {
   const fb = FAMILY[b.kind] ?? b.kind;
   if (fa !== fb) return false;
   if (fa === "indexing" || fa === "mobile_ctr" || fa === "conversion" || fa === "index_gap") return true; // one site-level item of each
-  if (fa === "growth_plan") return a.issue === b.issue;
+  if (fa === "growth_plan" || fa === "technical_fix") return a.issue === b.issue;
   const ua = a.urls[0] ? normalizeUrl(a.urls[0]) : null;
   const ub = b.urls[0] ? normalizeUrl(b.urls[0]) : null;
   if (ua && ub && ua === ub && fa !== "demand") return true;

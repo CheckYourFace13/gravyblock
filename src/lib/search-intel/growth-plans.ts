@@ -3,13 +3,15 @@
  * read-only checks of the live site show it is done. Every product claim below was read from the live site on the stated date; numbers are dated snapshots.
  * GravyBlock never edits the site.
  */
+import { SPECIAL_AUDIT_FIXES } from "./fixes-2026-12-04";
 import type { Improvement } from "./types";
 
-export type GrowthPlan = Omit<Improvement, "priority"> & { site: string };
+export type GrowthPlan = Omit<Improvement, "priority"> & { site: string; /** ranking weight; high (default) leads the list, small items sit below real growth work */ rank?: number };
 
 const SF = "https://sendfable.com";
 
 export const GROWTH_PLANS: GrowthPlan[] = [
+  ...SPECIAL_AUDIT_FIXES,
   {
     site: "Send Fable",
     kind: "growth_plan",

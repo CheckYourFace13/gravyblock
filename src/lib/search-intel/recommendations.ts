@@ -12,6 +12,7 @@ import {
   type Coverage, type EmailBucket, type LiveEvidence, type Outcome, type PageSnap, type Status, type VerifyResult,
 } from "./recommendation-model";
 import { coversIntent, fetchDetail, inventoryMatches } from "./research";
+import { blockedBy } from "./robots";
 import { readSitemapUrls } from "./gather";
 import { isIndexedState, loadCoverage } from "./index-coverage";
 import { pickTop } from "./prompt";
@@ -120,7 +121,7 @@ export async function siteInventory(businessId: string): Promise<SiteInventory> 
  * was missing, whether any page on the site (found through its sitemap) now plainly serves them. Null when this kind cannot be judged from the live pages.
  */
 export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" | "title" | "evidence" | "targetQueries" | "demandMode" | "coverageKnown" | "liveChecks">, baseline: PageSnap[] | null, inv: SiteInventory, now: Date, businessId?: string): Promise<LiveEvidence | null> {
-  if (imp.kind === "growth_plan") return imp.liveChecks?.length ? checkPlan(imp.liveChecks) : null;
+  if (imp.kind === "growth_plan" || imp.kind === "technical_fix") return imp.liveChecks?.length ? checkPlan(imp.liveChecks) : null;
   if (imp.kind === "index_gap") {
     if (!businessId || !imp.urls.length) return null;
     const store = await loadCoverage(businessId);
@@ -151,6 +152,8 @@ export async function liveImplementation(imp: Pick<Improvement, "kind" | "urls" 
   return implementationEvidence(imp, baseline ?? [], current, coverage);
 }
 
+const hasLink = (html: string, path: string): boolean => new RegExp(`href="(https?://[^"/]+)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["?#]`).test(html);
+
 /** The concrete checks of a growth plan, read only: required links present, or a thin page expanded (or redirected). */
 async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<LiveEvidence> {
   const checks: LiveEvidence["checks"] = [];
@@ -158,12 +161,39 @@ async function checkPlan(list: NonNullable<Improvement["liveChecks"]>): Promise<
     const r = isSafePublicUrl(c.url) ? await safeFetchText(c.url, { timeoutMs: 9000, maxBytes: 700_000 }) : null;
     if (!r || !r.ok) { checks.push({ url: c.url, check: "page readable", before: null, after: "could not be read", pass: false }); continue; }
     const body = r.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+    if (c.keyBody) {
+      const pass = r.status === 200 && r.body.trim() === c.keyBody;
+      checks.push({ url: c.url, check: "key file contains exactly the key", before: null, after: pass ? "present" : `not matching (HTTP ${r.status})`, pass });
+    }
+    if (c.allows?.length) {
+      for (const p of c.allows) {
+        const rule = blockedBy(p, r.body);
+        checks.push({ url: c.url, check: `robots.txt allows ${p}`, before: null, after: rule ? `blocked by "Disallow: ${rule}"` : "allowed", pass: !rule && r.status === 200 });
+      }
+    }
+    if (c.selfCanonical) {
+      const can = r.body.match(/<link[^>]+rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1] ?? r.body.match(/<link[^>]+href=["']([^"']+)["'][^>]*rel=["']canonical["']/i)?.[1] ?? "";
+      const pass = Boolean(can) && normalizeUrl(new URL(can, c.url).toString()) === normalizeUrl(c.url);
+      checks.push({ url: c.url, check: "declares itself as canonical", before: null, after: can || "no canonical", pass });
+    }
+    if (c.eachLinkedFrom) {
+      let html = body;
+      for (const h of c.eachLinkedFrom.hubs) {
+        const x = isSafePublicUrl(h) ? await safeFetchText(h, { timeoutMs: 9000, maxBytes: 700_000 }) : null;
+        if (x?.ok && x.status === 200) html += x.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+      }
+      for (const p of c.eachLinkedFrom.paths) {
+        const pass = hasLink(html, p);
+        checks.push({ url: c.url, check: `${p} is linked from a hub page`, before: "no internal link", after: pass ? "linked" : "not linked", pass });
+      }
+    }
     for (const path of c.linksTo ?? []) {
-      const pass = new RegExp(`href="(https?://[^"/]+)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["?#]`).test(body);
+      const pass = hasLink(body, path);
       checks.push({ url: c.url, check: `links to ${path}`, before: null, after: pass ? "present" : "missing", pass });
     }
     if (c.minWords) {
-      const words = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().split(" ").length;
+      // the page's own content: navigation and footer words must not count toward "make this page substantial"
+      const words = (body.match(/<main[\s\S]*?<\/main>/i)?.[0] ?? body).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().split(" ").length;
       const redirected = Boolean(c.orRedirect && normalizeUrl(r.finalUrl) !== normalizeUrl(c.url));
       checks.push({ url: c.url, check: `at least ${c.minWords} words${c.orRedirect ? " or redirected" : ""}`, before: null, after: redirected ? `redirects to ${r.finalUrl}` : `about ${words} words`, pass: redirected || words >= c.minWords });
     }
@@ -351,7 +381,7 @@ export async function verifyCompleted(businessId: string, now = new Date()): Pro
   for (const r of recs) {
     const current = await captureSnapshots(r.improvement.urls, now);
     let v = evaluateVerification(r.kind, r.issue, r.baseline ?? [], current, now);
-    if (r.kind === "growth_plan" || r.kind === "index_gap") {
+    if (r.kind === "growth_plan" || r.kind === "technical_fix" || r.kind === "index_gap") {
       // these are confirmed only by their own concrete checks, never by "the page differs"
       const ev = await liveImplementation(r.improvement, r.baseline, { urls: [] }, now, businessId).catch(() => null);
       v = ev ? { deployed: ev.implemented, level: ev.implemented ? ev.level : "none", checks: ev.checks, at: now.toISOString(), note: ev.how } : { deployed: null, level: "none", checks: [], at: now.toISOString(), note: "could not be checked" };

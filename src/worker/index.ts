@@ -24,6 +24,7 @@ import { sendDailyOwnerReport } from "@/lib/email/daily-owner-report";
 import { sendWeeklyHouseReport } from "@/lib/email/weekly-house-report";
 import { generateMissingSearchIntel, runDailySearchIntel } from "@/lib/search-intel";
 import { listEligibleCustomers } from "@/lib/search-intel/gather";
+import { runFollowups } from "@/lib/search-intel/followup";
 import { listHouseAccounts } from "@/lib/house";
 import { processGrokbotQueue } from "@/lib/search-intel/grokbot";
 import { weeklyAuditTick } from "@/lib/search-intel/weekly-audit";
@@ -642,6 +643,7 @@ async function tick() {
   await maybeClassifyReporting();
   await maybeSendDailyReport();
   await maybeRunDailySearchIntel();
+  await runFollowups().catch((e) => console.error("[worker] search follow-up failed", { error: e instanceof Error ? e.message : String(e) }));
   await maybeProcessGrokbotQueue();
   await maybeGenerateSearchIntel();
   await maybeSendWeeklyHouseReport();

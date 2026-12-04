@@ -506,7 +506,7 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
   // 9b. Valuable pages Google has not indexed (URL Inspection): they cannot earn a single visitor until it does.
   const cov = deep.indexCoverage;
   const plans = plansFor(intel.site.name);
-  if (cov && !plans.length) {
+  if (cov && !plans.some((p) => p.kind === "growth_plan")) {
     const worth = cov.notIndexed.filter((p) => !/\/(privacy|terms|cookies|legal|login|signup|sign-in|sign-up|account|admin)\b/i.test(pathOf(p.url)));
     const key = worth.filter((p) => inValuable(p.url));
     if (worth.length >= 3 && (key.length >= 1 || worth.length >= 8)) {
@@ -569,7 +569,7 @@ export function growthOpportunities(intel: SiteIntel): Improvement[] {
     return true;
   });
   // owner-prioritised growth plans lead until the live checks show they are done
-  const pinned: Improvement[] = plans.map(({ site: _site, ...p }, n) => ({ ...p, priority: 1000 - n }));
+  const pinned: Improvement[] = plans.map(({ site: _site, rank, ...p }, n) => ({ ...p, priority: rank ?? 1000 - n }));
   return [...pinned, ...unique].filter(validateImprovement);
 }
 

@@ -66,7 +66,7 @@ export type Improvement = {
   identityUrls: string[];
   /** short reference such as SR-1A2B3C, filled in from the stored recommendation so a developer can report back against it */
   ref?: string;
-  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss" | "index_gap" | "growth_plan" | "external_audit";
+  kind: "indexing" | "low_ctr" | "near_page_one" | "page_two" | "declining" | "competitor_gap" | "confirmed_problem" | "systemic_ctr" | "topic_ranking" | "cannibalization" | "new_demand" | "conversion" | "mobile_ctr" | "seasonal" | "template_loss" | "index_gap" | "growth_plan" | "external_audit" | "technical_fix";
   /** what kind of growth this is, in the owner's terms */
   category?: "technical recovery" | "CTR optimization" | "ranking improvement" | "new search demand" | "conversion";
   title: string;
@@ -96,7 +96,7 @@ export type Improvement = {
   /** the site's pages that already matched these searches when this was first reported: only a page outside this list (or a changed one) shows new work */
   coverageKnown?: string[];
   /** concrete read-only checks of the live site that show a growth plan has been carried out */
-  liveChecks?: Array<{ url: string; linksTo?: string[]; minWords?: number; orRedirect?: boolean }>;
+  liveChecks?: Array<{ url: string; linksTo?: string[]; minWords?: number; orRedirect?: boolean; /** the file's whole body must equal this */ keyBody?: string; /** robots.txt at url must not block these paths */ allows?: string[]; /** the page must declare itself as canonical */ selfCanonical?: boolean; /** each of these paths must be linked from at least one of the hub pages (url plus hubs) */ eachLinkedFrom?: { paths: string[]; hubs: string[] } }>;
 };
 
 export type DeepIntel = {

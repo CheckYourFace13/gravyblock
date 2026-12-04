@@ -1,5 +1,6 @@
 import { gatherPortfolioReport, renderPortfolioReport } from "@/lib/reporting/portfolio-report";
 import { buildSearchSection, generateMissingSearchIntel, markEmailed } from "@/lib/search-intel";
+import { followupSection } from "@/lib/search-intel/followup";
 import { portfolioLedgerSection, sendfablePrioritySection } from "@/lib/search-intel/priority-section";
 import type { EmailItem } from "@/lib/search-intel/recommendations";
 import { senderHealthSection } from "@/lib/email/sender-health";
@@ -16,7 +17,8 @@ export async function buildWeeklyHouseReport(): Promise<{ subject: string; html:
   const health = await senderHealthSection().catch((err) => `SENDER HEALTH: unavailable (${err instanceof Error ? err.message : "error"})`);
   const priority = await sendfablePrioritySection().catch((err) => `HIGH PRIORITY: SENDFABLE ACQUISITION: unavailable (${err instanceof Error ? err.message : "error"})`);
   const did = await portfolioLedgerSection().catch((err) => `WHAT GRAVYBLOCK ACTUALLY DID: unavailable (${err instanceof Error ? err.message : "error"})`);
-  const text = `${priority ? `${priority}\n\n` : ""}${did}\n\n${search.text}\n\n${health}\n\n${renderPortfolioReport(await gatherPortfolioReport(7))}`;
+  const follow = await followupSection().catch(() => "");
+  const text = `${priority ? `${priority}\n\n` : ""}${follow ? `${follow}\n\n` : ""}${did}\n\n${search.text}\n\n${health}\n\n${renderPortfolioReport(await gatherPortfolioReport(7))}`;
   const day = new Date().toISOString().slice(0, 10);
   return {
     subject: `GravyBlock House Accounts: weekly growth report ${day}`,

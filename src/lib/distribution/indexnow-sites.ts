@@ -21,6 +21,13 @@ export const INDEXNOW_KEY_URLS: Record<string, string> = {
   SeeStew: "https://seestew.com/39f4a09627794f9d938e051350d8169e.txt",
   "The Drink Place": "https://thedrinkplace.com/9baa99d267c14ea4a372221e36dcbc1e.txt",
   "Mic Stage": "https://micstage.com/api/seo/indexnow-key",
+  // found live at the site root on 2026-12-04
+  "Rental Noodle": "https://rentalnoodle.com/248e5651acf342aea04b6ad3ec71c944.txt",
+  "iScream Studio": "https://iscreamstudio.com/36c903e091034c59b89a008b128df4c3.txt",
+  // no key was found for these on 2026-12-04; each was assigned one in its developer handoff. Notices start by themselves once the file is live.
+  "Drink Knird": "https://drinkknird.com/a8e38c0b9a8dc0d33b89a19fce6e0cbe.txt",
+  "Venue Sprocket": "https://venuesprocket.com/d05a31bc21df603b01702710404ff505.txt",
+  HourLantern: "https://hourlantern.com/2513cf92d72af014de65989c5077edf2.txt",
 };
 
 export type SentState = Record<string, { lastmod: string | null; sentAt: string | null }>;
